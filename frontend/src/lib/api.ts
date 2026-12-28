@@ -119,7 +119,25 @@ export interface AuthResponse {
 
 const API_BASE = '/api';
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+function parseRetryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const seconds = Number(header.trim());
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+  const dateMs = Date.parse(header);
+  if (!Number.isNaN(dateMs)) {
+    return Math.max(0, dateMs - Date.now());
+  }
+  return null;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function request<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase();
   let response: Response;
 
   try {
@@ -132,6 +150,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(
       'Cannot reach the National Rail API. Please check your network connection.'
     );
+  }
+
+  // Retry a rate-limited safe GET once (honouring Retry-After, capped at 3s).
+  if (response.status === 429 && method === 'GET' && !retried) {
+    const retryAfter = parseRetryAfterMs(response.headers.get('Retry-After'));
+    const delayMs = Math.min(Math.max(retryAfter ?? 1200, 400), 3000);
+    await wait(delayMs);
+    return request<T>(path, init, true);
   }
 
   if (!response.ok) {
@@ -153,6 +179,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       }
     }
 
+    if (response.status === 429 && !message) {
+      const retryAfter = parseRetryAfterMs(response.headers.get('Retry-After'));
+      const waitSeconds = retryAfter ? Math.ceil(retryAfter / 1000) : null;
+      throw new Error(
+        waitSeconds && waitSeconds > 0
+          ? `Too many requests — please wait about ${waitSeconds}s and try again.`
+          : 'Too many requests — please wait a few seconds and try again.'
+      );
+    }
+
     // Vite's dev proxy answers 500 with an empty body when the backend is
     // unreachable; reverse proxies typically use 502/503/504.
     if (!message && !detail && [500, 502, 503, 504].includes(response.status)) {
@@ -161,9 +197,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       );
     }
 
-    throw new Error(
-      message || `API request failed (${response.status} ${response.statusText})`
-    );
+    const statusLabel = [response.status, response.statusText.trim()].filter(Boolean).join(' ');
+    throw new Error(message || `API request failed (${statusLabel})`);
   }
 
   return (await response.json()) as T;

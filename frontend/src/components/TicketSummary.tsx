@@ -373,11 +373,11 @@ export function TicketSummary({
                 </div>
 
                 {/* Line 4: Space Mono Total Banner */}
-                <div className="mt-2 bg-[#0B192C] text-white px-4 py-3.5 border border-[#0B192C] flex items-center justify-between gap-3 font-mono">
-                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-railAmber">
+                <div className="mt-2 bg-[#0B192C] text-white px-3 sm:px-4 py-3 sm:py-3.5 border border-[#0B192C] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 font-mono">
+                  <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.08em] sm:tracking-[0.14em] text-railAmber whitespace-nowrap">
                     TOTAL CHARGEABLE:
                   </span>
-                  <span className="text-xl font-bold tabular-nums text-white">
+                  <span className="text-lg sm:text-xl font-bold tabular-nums text-white whitespace-nowrap">
                     £{combinedTotal.toFixed(2)}
                   </span>
                 </div>

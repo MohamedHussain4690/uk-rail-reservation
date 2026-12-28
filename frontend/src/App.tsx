@@ -175,6 +175,7 @@ function RailReservationShell({
   // On narrow tablets the header rail scrolls instead of wrapping; keep the
   // tab the passenger is actually on inside the visible strip.
   const navRef = useRef<HTMLElement | null>(null);
+  const submittingBookingRef = useRef(false);
 
   useEffect(() => {
     const scrollActiveIntoView = () => {
@@ -194,8 +195,9 @@ function RailReservationShell({
   }, [activeTab]);
 
   const handleAuthorizePayment = async () => {
-    if (!selectedFare || !selectedPassengers) return;
+    if (!selectedFare || !selectedPassengers || submittingBookingRef.current) return;
 
+    submittingBookingRef.current = true;
     setIsSubmitting(true);
     setBookingError(null);
 
@@ -224,6 +226,7 @@ function RailReservationShell({
     } catch (err) {
       setBookingError((err as Error).message);
     } finally {
+      submittingBookingRef.current = false;
       setIsSubmitting(false);
     }
   };
