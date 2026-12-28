@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { Booking, PassengerCateringOrderRequest, getBookings } from '../lib/api';
-import { toLocalIsoDate } from '../lib/date';
+import { ukNowTime, ukTodayIso } from '../lib/date';
 import {
   DELIVERY_WINDOWS,
   DeliveryWindow,
@@ -264,14 +264,15 @@ function normaliseAssignment(
  * mid-booking. Cancelled passes and journeys already in the past are ignored.
  */
 function nextUpcomingSeat(bookings: Booking[]): PantryReservation | null {
-  const today = toLocalIsoDate(new Date());
+  const today = ukTodayIso();
+  const nowTime = ukNowTime();
 
   const upcoming = bookings
     .filter(
       (booking) =>
         booking.status === 'CONFIRMED' &&
         booking.passengers.length > 0 &&
-        booking.date >= today
+        (booking.date > today || (booking.date === today && booking.time >= nowTime))
     )
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 

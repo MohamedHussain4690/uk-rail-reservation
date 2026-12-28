@@ -7,14 +7,31 @@ import {
   hasVanished,
   toPublicBooking,
 } from '../models/Booking';
+import { SeatReservation } from '../models/SeatReservation';
+import { Station } from '../models/Station';
 import { requireAuth } from '../auth/session';
-import { MAX_PASSENGERS, findFare, quoteFare } from '../lib/fares';
+import {
+  MAX_ADVANCE_DAYS,
+  MAX_PASSENGERS,
+  OFF_PEAK_START_TIME,
+  effectiveRailcardDiscount,
+  findFare,
+  quoteFare,
+} from '../lib/fares';
 import {
   MAX_MILESTONE_LENGTH,
   PreparedOrder,
   prepareMultiPassengerOrders,
+  shortCoach,
   withOrderIds,
 } from '../lib/catering';
+import {
+  addDaysIso,
+  isDepartureInPast,
+  isValidClockTime,
+  isValidIsoDate,
+  ukTodayIso,
+} from '../lib/time';
 
 const router = Router();
 
@@ -46,31 +63,7 @@ async function generateUniquePnr(): Promise<string> {
 
 /** Normalised identity of one physical seat on a departure. */
 function seatKey(coach: string, seat: string): string {
-  return `${coach.trim().toLowerCase()}|${seat.trim().toLowerCase()}`;
-}
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const CLOCK_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
-
-/** Current YYYY-MM-DD in UK rail operating time (Europe/London). */
-function ukTodayIso(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/London',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
-
-function isValidIsoDate(dateStr: string): boolean {
-  if (!ISO_DATE_RE.test(dateStr)) return false;
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const parsed = new Date(Date.UTC(y, m - 1, d));
-  return (
-    parsed.getUTCFullYear() === y &&
-    parsed.getUTCMonth() === m - 1 &&
-    parsed.getUTCDate() === d
-  );
+  return `${shortCoach(coach).toLowerCase()}|${seat.trim().toLowerCase()}`;
 }
 
 /**
@@ -121,8 +114,18 @@ function parsePassengers(raw: unknown): IBookingPassenger[] | string {
       return `Enter the full name of passenger ${index + 1}.`;
     }
 
-    const coach = String(entry.coach ?? '').trim() || 'Unassigned';
-    const seat = String(entry.seat ?? '').trim() || 'Unassigned';
+    const coach = String(entry.coach ?? '').trim();
+    const seat = String(entry.seat ?? '').trim().toUpperCase();
+    const normalisedCoach = shortCoach(coach);
+
+    if (
+      !normalisedCoach ||
+      normalisedCoach.toLowerCase() === 'unassigned' ||
+      !seat ||
+      seat === 'UNASSIGNED'
+    ) {
+      return `Select a valid coach and seat for passenger ${index + 1}.`;
+    }
 
     const seatKeyValue = seatKey(coach, seat);
     if (takenSeats.has(seatKeyValue)) {
@@ -166,6 +169,18 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
+    const [originStation, destinationStation] = await Promise.all([
+      Station.findOne({ code: originCode }).select('name code').lean(),
+      Station.findOne({ code: destinationCode }).select('name code').lean(),
+    ]);
+    if (!originStation || !destinationStation) {
+      res.status(400).json({
+        success: false,
+        message: `Unknown CRS station code (${!originStation ? originCode : destinationCode}).`,
+      });
+      return;
+    }
+
     const travelDate = String(body.date).trim();
     const travelTime = String(body.time).trim();
     if (!isValidIsoDate(travelDate)) {
@@ -175,17 +190,33 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       });
       return;
     }
-    if (travelDate < ukTodayIso()) {
+    const todayIso = ukTodayIso();
+    const maxDateIso = addDaysIso(todayIso, MAX_ADVANCE_DAYS);
+    if (travelDate < todayIso) {
       res.status(400).json({
         success: false,
         message: 'Cannot book a journey in the past.',
       });
       return;
     }
-    if (!CLOCK_TIME_RE.test(travelTime)) {
+    if (travelDate > maxDateIso) {
+      res.status(400).json({
+        success: false,
+        message: `Journeys can only be booked up to ${MAX_ADVANCE_DAYS} days in advance (latest: ${maxDateIso}).`,
+      });
+      return;
+    }
+    if (!isValidClockTime(travelTime)) {
       res.status(400).json({
         success: false,
         message: 'time must be a valid 24-hour clock time in HH:MM format.',
+      });
+      return;
+    }
+    if (isDepartureInPast(travelDate, travelTime)) {
+      res.status(400).json({
+        success: false,
+        message: `Departure ${travelTime} on ${travelDate} has already passed (UK time).`,
       });
       return;
     }
@@ -195,6 +226,13 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       res.status(400).json({ success: false, message: 'Unknown fare type.' });
       return;
     }
+    if (fare.type === 'Off-Peak' && travelTime < OFF_PEAK_START_TIME) {
+      res.status(400).json({
+        success: false,
+        message: `Off-Peak fares are only valid for departures at or after ${OFF_PEAK_START_TIME}.`,
+      });
+      return;
+    }
 
     const passengers = parsePassengers(body.passengers);
     if (typeof passengers === 'string') {
@@ -202,8 +240,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
-    // The seat map in the browser is a guide; this is the authority. A seat
-    // sold on an earlier booking for the same service cannot be sold again.
+    // Fast pre-check against existing confirmed bookings (for friendly error).
     const alreadySold = new Set(
       (await soldSeats(travelDate, travelTime, originCode, destinationCode)).map((seat) =>
         seatKey(seat.coach, seat.seat)
@@ -221,12 +258,8 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
-    const quote = quoteFare(
-      fare.type,
-      String(body.originCode),
-      String(body.destinationCode),
-      req.user!.railcard.discountPercent
-    );
+    const discountPercent = effectiveRailcardDiscount(req.user!.railcard);
+    const quote = quoteFare(fare.type, originCode, destinationCode, discountPercent);
 
     if (!quote) {
       res.status(400).json({ success: false, message: 'Could not price that journey.' });
@@ -289,47 +322,82 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
     const foodTotal = cateringOrdersTotal(preparedCatering);
     const totalFare = Number((totalPrice + foodTotal).toFixed(2));
 
+    // Atomically claim every seat in SeatReservation before creating the
+    // booking. Its unique compound index guarantees concurrent requests can
+    // never double-sell a seat.
+    const bookingId = new Types.ObjectId();
+    const lockDocs = passengers.map((passenger) => ({
+      bookingId,
+      originCode,
+      destinationCode,
+      date: travelDate,
+      time: travelTime,
+      coach: shortCoach(passenger.coach).toUpperCase(),
+      seat: passenger.seat.trim().toUpperCase(),
+    }));
+
+    try {
+      await SeatReservation.insertMany(lockDocs, { ordered: true });
+    } catch (err) {
+      await SeatReservation.deleteMany({ bookingId });
+      if ((err as { code?: number }).code === 11000) {
+        res.status(409).json({
+          success: false,
+          message: 'One or more selected seats were just reserved by another passenger. Choose another seat.',
+        });
+        return;
+      }
+      throw err;
+    }
+
     let pnr = await generateUniquePnr();
     let booking = null;
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const cateringOrders =
-        preparedCatering.length > 0
-          ? withOrderIds(preparedCatering, String(body.originCode), attempt)
-          : [];
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const cateringOrders =
+          preparedCatering.length > 0
+            ? withOrderIds(preparedCatering, originCode, attempt)
+            : [];
 
-      try {
-        booking = await Booking.create({
-          userId: req.user!._id,
-          pnr,
-          origin: body.origin,
-          originCode: body.originCode,
-          destination: body.destination,
-          destinationCode: body.destinationCode,
-          date: body.date,
-          time: body.time,
-          fareType: quote.type,
-          fareName: quote.name,
-          unitPrice,
-          price: totalPrice,
-          foodTotal,
-          totalFare,
-          passengers,
-          cateringOrders,
-          status: 'CONFIRMED',
-        });
-        break;
-      } catch (err) {
-        const mongoErr = err as { code?: number; keyPattern?: Record<string, unknown> };
-        if (mongoErr.code === 11000 && attempt < 2) {
-          if (mongoErr.keyPattern?.pnr) pnr = await generateUniquePnr();
-          continue;
+        try {
+          booking = await Booking.create({
+            _id: bookingId,
+            userId: req.user!._id,
+            pnr,
+            origin: originStation.name,
+            originCode,
+            destination: destinationStation.name,
+            destinationCode,
+            date: travelDate,
+            time: travelTime,
+            fareType: quote.type,
+            fareName: quote.name,
+            unitPrice,
+            price: totalPrice,
+            foodTotal,
+            totalFare,
+            passengers,
+            cateringOrders,
+            status: 'CONFIRMED',
+          });
+          break;
+        } catch (err) {
+          const mongoErr = err as { code?: number; keyPattern?: Record<string, unknown> };
+          if (mongoErr.code === 11000 && attempt < 2) {
+            if (mongoErr.keyPattern?.pnr) pnr = await generateUniquePnr();
+            continue;
+          }
+          throw err;
         }
-        throw err;
       }
+    } catch (err) {
+      await SeatReservation.deleteMany({ bookingId });
+      throw err;
     }
 
     if (!booking) {
+      await SeatReservation.deleteMany({ bookingId });
       res.status(500).json({ success: false, message: 'Could not create the booking.' });
       return;
     }
@@ -417,6 +485,7 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
     booking.status = 'CANCELLED';
     booking.cancelledAt = new Date();
     await booking.save();
+    await SeatReservation.deleteMany({ bookingId: booking._id });
 
     res.json({ success: true, booking: toPublicBooking(booking) });
   } catch (err) {

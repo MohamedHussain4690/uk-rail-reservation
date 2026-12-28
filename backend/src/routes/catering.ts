@@ -9,27 +9,21 @@ import { requireAuth } from '../auth/session';
 import {
   MAX_MILESTONE_LENGTH,
   PreparedOrder,
+  fallbackPassengerId,
   prepareMultiPassengerOrders,
   prepareOrder,
   withOrderIds,
 } from '../lib/catering';
+import { isDepartureInPast, ukTodayIso } from '../lib/time';
 
 const router = Router();
-
-/** YYYY-MM-DD in the server's own timezone, not UTC. */
-function localIsoDate(date: Date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
 
 /**
  * Find the reservation the order belongs to.
  *
  * `bookingReference` is the PNR and is the reliable key. `passengerId` is the
- * fallback the app uses when it only knows a seat: it is matched against the
- * passenger's seat label on the caller's next confirmed trips.
+ * fallback the app uses when it only knows a seat or a normalised key like
+ * `COACHB-14A`: matched against upcoming confirmed trips.
  */
 async function locateReservation(
   userId: string,
@@ -45,8 +39,8 @@ async function locateReservation(
 
   if (!passengerId) return null;
 
-  const seat = passengerId.trim().toUpperCase();
-  const today = localIsoDate();
+  const target = passengerId.trim().toUpperCase();
+  const today = ukTodayIso();
 
   const candidates = await Booking.find({
     userId,
@@ -55,8 +49,14 @@ async function locateReservation(
   }).sort({ date: 1, time: 1 });
 
   return (
-    candidates.find((booking) =>
-      booking.passengers.some((passenger) => passenger.seat.trim().toUpperCase() === seat)
+    candidates.find(
+      (booking) =>
+        !isDepartureInPast(booking.date, booking.time) &&
+        booking.passengers.some(
+          (passenger) =>
+            passenger.seat.trim().toUpperCase() === target ||
+            fallbackPassengerId(passenger.coach, passenger.seat) === target
+        )
     ) ?? null
   );
 }
@@ -118,6 +118,14 @@ router.post('/order', requireAuth, async (req: Request, res: Response) => {
       res.status(400).json({
         success: false,
         message: 'This reservation has been cancelled; catering cannot be ordered against it.',
+      });
+      return;
+    }
+
+    if (isDepartureInPast(booking.date, booking.time)) {
+      res.status(400).json({
+        success: false,
+        message: 'This journey has already departed; catering cannot be ordered against a past booking.',
       });
       return;
     }

@@ -69,6 +69,14 @@ router.post('/register', async (req: Request, res: Response) => {
       return;
     }
     const hasRailcard = type !== 'None';
+    const trimmedNumber = (railcardNumber || '').trim();
+    if (hasRailcard && trimmedNumber.length < 4) {
+      res.status(400).json({
+        success: false,
+        message: `Enter a valid railcard number (at least 4 characters) for the ${type} Railcard.`,
+      });
+      return;
+    }
 
     const user = await User.create({
       email: normalisedEmail,
@@ -78,7 +86,7 @@ router.post('/register', async (req: Request, res: Response) => {
       passwordHash: await hashPassword(password!),
       railcard: {
         type,
-        number: hasRailcard ? (railcardNumber || '').trim() : '',
+        number: hasRailcard ? trimmedNumber : '',
         expiresAt: hasRailcard ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) : null,
         discountPercent: RAILCARD_DISCOUNTS[type],
       },
@@ -88,6 +96,10 @@ router.post('/register', async (req: Request, res: Response) => {
 
     res.status(201).json({ success: true, user: toPublicUser(user) });
   } catch (err) {
+    if ((err as { code?: number }).code === 11000) {
+      res.status(409).json({ success: false, message: 'An account with that email already exists.' });
+      return;
+    }
     console.error('register failed:', err);
     res.status(500).json({ success: false, message: 'Could not create the account.' });
   }
@@ -180,14 +192,38 @@ router.patch('/me', requireAuth, async (req: Request, res: Response) => {
         });
         return;
       }
+      const nextNumber = type === 'None' ? '' : (railcardNumber ?? user.railcard.number).trim();
+      if (type !== 'None' && nextNumber.length < 4) {
+        res.status(400).json({
+          success: false,
+          message: `Enter a valid railcard number (at least 4 characters) for the ${type} Railcard.`,
+        });
+        return;
+      }
+      const changingCard = type !== user.railcard.type;
       user.railcard.type = type;
       user.railcard.discountPercent = RAILCARD_DISCOUNTS[type];
-      user.railcard.number =
-        type === 'None' ? '' : (railcardNumber ?? user.railcard.number).trim();
+      user.railcard.number = nextNumber;
       user.railcard.expiresAt =
-        type === 'None' ? null : user.railcard.expiresAt ?? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+        type === 'None'
+          ? null
+          : changingCard || !user.railcard.expiresAt
+            ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+            : user.railcard.expiresAt;
     } else if (railcardNumber !== undefined) {
-      user.railcard.number = user.railcard.type === 'None' ? '' : railcardNumber.trim();
+      if (user.railcard.type === 'None') {
+        user.railcard.number = '';
+      } else {
+        const trimmed = railcardNumber.trim();
+        if (trimmed.length < 4) {
+          res.status(400).json({
+            success: false,
+            message: `Enter a valid railcard number (at least 4 characters) for the ${user.railcard.type} Railcard.`,
+          });
+          return;
+        }
+        user.railcard.number = trimmed;
+      }
     }
 
     await user.save();

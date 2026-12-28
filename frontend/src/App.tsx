@@ -12,6 +12,7 @@ import { ProfilePanel } from './components/ProfilePanel';
 import { TicketWallet } from './components/TicketWallet';
 import { PantryMenu } from './components/PantryMenu';
 import { createBooking, BookingResponse, Station, User, BookingPassenger } from './lib/api';
+import { isRailcardValid } from './lib/date';
 import type { CateringOrder } from './data/pantryMenu';
 import { useAuth } from './lib/auth';
 import { PantryProvider, PantryReservation, usePantry } from './context/PantryContext';
@@ -241,6 +242,11 @@ function RailReservationShell({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const effectiveRailcardDiscount = isRailcardValid(user.railcard)
+    ? user.railcard.discountPercent
+    : 0;
+  const effectiveRailcardType = effectiveRailcardDiscount > 0 ? user.railcard.type : 'None';
+
   return (
       <div className="min-h-screen bg-[#F8F9FA] text-[#0B192C] flex flex-col font-sans transition-colors duration-200 print-sheet">
         {/* Live Status Ticker */}
@@ -359,8 +365,8 @@ function RailReservationShell({
               {bookingStep === 'matrix' && (
                 <div id="fare-matrix-section" className="space-y-6">
                   <JourneyMatrix
-                    railcardType={user.railcard.type}
-                    railcardDiscount={user.railcard.discountPercent}
+                    railcardType={effectiveRailcardType}
+                    railcardDiscount={effectiveRailcardDiscount}
                     prefill={routePrefill}
                     onSelectFare={(fare, route, passengers) => {
                       clearCart();
@@ -519,8 +525,8 @@ function RailReservationShell({
                   unitPrice={selectedFare.fare.price}
                   cardholderName={user.name}
                   railcardLabel={
-                    user.railcard.discountPercent > 0
-                      ? `${user.railcard.type} · ${user.railcard.discountPercent}% off`
+                    effectiveRailcardDiscount > 0
+                      ? `${effectiveRailcardType} · ${effectiveRailcardDiscount}% off`
                       : undefined
                   }
                   isSubmitting={isSubmitting}
@@ -558,7 +564,7 @@ function RailReservationShell({
 
           {activeTab === 'departures' && (
             <ServiceTimetable
-              railcardDiscount={user.railcard.discountPercent}
+              railcardDiscount={effectiveRailcardDiscount}
               onSelectService={(service) => {
                 setRoutePrefill({
                   originCode: service.originCode,

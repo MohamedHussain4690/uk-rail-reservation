@@ -3,6 +3,7 @@ import {
   ShieldCheck, LogOut, Save, CheckCircle2, AlertCircle, RefreshCw, Ticket,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { isRailcardValid } from '../lib/date';
 import { isValidIndianPhone, normaliseIndianPhone, INDIAN_PHONE_EXAMPLE } from '../lib/validation';
 
 const RAILCARD_OPTIONS = [
@@ -49,6 +50,10 @@ export function ProfilePanel() {
       setError(`Enter a valid Indian mobile number (e.g. ${INDIAN_PHONE_EXAMPLE}).`);
       return;
     }
+    if (railcardType !== 'None' && railcardNumber.trim().length < 4) {
+      setError(`Enter a valid railcard number (at least 4 characters) for the ${railcardType} Railcard.`);
+      return;
+    }
 
     setBusy(true);
 
@@ -69,7 +74,12 @@ export function ProfilePanel() {
     'w-full mt-1 px-3 py-2 bg-gray-50 border border-[#0B192C]/20 font-mono text-xs text-[#0B192C] focus:outline-none focus:border-[#0B192C]';
   const labelClass = 'block text-[11px] font-mono text-gray-500 uppercase';
 
-  const hasRailcard = user.railcard.type !== 'None';
+  const hasRailcardType = user.railcard.type !== 'None';
+  const railcardActive = isRailcardValid(user.railcard);
+  const railcardExpired =
+    hasRailcardType &&
+    Boolean(user.railcard.expiresAt) &&
+    new Date(user.railcard.expiresAt!).getTime() < Date.now();
   const memberSince = new Date(user.createdAt).toLocaleDateString('en-GB', {
     day: '2-digit',
     month: 'short',
@@ -104,13 +114,17 @@ export function ProfilePanel() {
           </div>
 
           <div className="flex items-center space-x-3">
-            {hasRailcard ? (
+            {railcardActive ? (
               <span className="px-3 py-1 bg-amber-100 text-amber-900 font-mono text-xs font-bold border border-amber-300">
                 {user.railcard.type.toUpperCase()} RAILCARD LINKED (-{user.railcard.discountPercent}%)
               </span>
+            ) : railcardExpired ? (
+              <span className="px-3 py-1 bg-red-100 text-red-800 font-mono text-xs font-bold border border-red-300">
+                {user.railcard.type.toUpperCase()} RAILCARD EXPIRED
+              </span>
             ) : (
               <span className="px-3 py-1 bg-gray-100 text-gray-600 font-mono text-xs font-bold border border-[#0B192C]/12">
-                NO RAILCARD LINKED
+                NO VALID RAILCARD LINKED
               </span>
             )}
             <button
@@ -185,10 +199,14 @@ export function ProfilePanel() {
                   />
                   <span
                     className={`px-3 flex items-center font-mono text-[11px] font-bold border-y border-r border-[#0B192C]/20 ${
-                      hasRailcard ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-500'
+                      railcardActive
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : railcardExpired
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-gray-100 text-gray-500'
                     }`}
                   >
-                    {hasRailcard ? 'VALID' : 'NONE'}
+                    {railcardActive ? 'VALID' : railcardExpired ? 'EXPIRED' : 'NONE'}
                   </span>
                 </div>
               </div>
@@ -240,11 +258,11 @@ export function ProfilePanel() {
                 <div className="p-3 bg-white border border-[#0B192C]/12 flex items-center justify-between">
                   <div>
                     <div className="font-bold text-[#0B192C]">
-                      {hasRailcard ? `${user.railcard.type} Railcard` : 'No concession'}
+                      {hasRailcardType ? `${user.railcard.type} Railcard` : 'No concession'}
                     </div>
                     <div className="text-[10px] text-gray-500">
-                      {hasRailcard
-                        ? `Expires: ${
+                      {hasRailcardType
+                        ? `${railcardExpired ? 'Expired' : 'Expires'}: ${
                             user.railcard.expiresAt
                               ? new Date(user.railcard.expiresAt).toLocaleDateString('en-GB', {
                                   day: '2-digit',
@@ -252,16 +270,20 @@ export function ProfilePanel() {
                                   year: 'numeric',
                                 })
                               : '—'
-                          } • ${user.railcard.discountPercent}% off fares`
+                          }${railcardActive ? ` • ${user.railcard.discountPercent}% off fares` : ' • no discount applied'}`
                         : 'Add a railcard to save 34% on fares'}
                     </div>
                   </div>
                   <span
                     className={`text-[10px] px-2 py-0.5 font-bold ${
-                      hasRailcard ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-500'
+                      railcardActive
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : railcardExpired
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-gray-100 text-gray-500'
                     }`}
                   >
-                    {hasRailcard ? 'ACTIVE' : 'INACTIVE'}
+                    {railcardActive ? 'ACTIVE' : railcardExpired ? 'EXPIRED' : 'INACTIVE'}
                   </span>
                 </div>
 

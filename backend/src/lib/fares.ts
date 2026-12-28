@@ -17,6 +17,28 @@ export interface FareDefinition {
   basePrice: number;
 }
 
+/** Maximum advance booking horizon in calendar days. */
+export const MAX_ADVANCE_DAYS = 90;
+
+/** Earliest valid Off-Peak departure time (HH:MM, 24-hour UK time). */
+export const OFF_PEAK_START_TIME = '09:30';
+
+/**
+ * Effective railcard discount percentage. Returns 0 when no railcard is set,
+ * its number is blank, or its expiry date is missing / in the past.
+ */
+export function effectiveRailcardDiscount(
+  railcard: { type?: string; number?: string; expiresAt?: Date | null; discountPercent?: number } | undefined,
+  now: Date = new Date()
+): number {
+  if (!railcard || !railcard.type || railcard.type === 'None') return 0;
+  if (!railcard.number || !railcard.number.trim()) return 0;
+  if (!railcard.expiresAt) return 0;
+  const expiry = railcard.expiresAt instanceof Date ? railcard.expiresAt : new Date(railcard.expiresAt);
+  if (Number.isNaN(expiry.getTime()) || expiry.getTime() < now.getTime()) return 0;
+  return Math.min(Math.max(Number(railcard.discountPercent) || 0, 0), 100);
+}
+
 /** A group booking is capped so a single pass stays readable on one sheet. */
 export const MAX_PASSENGERS = 4;
 

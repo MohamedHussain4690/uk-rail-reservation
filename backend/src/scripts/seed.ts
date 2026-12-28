@@ -1,12 +1,45 @@
 import { connectDb, mongoose } from '../db';
 import { User } from '../models/User';
 import { Booking } from '../models/Booking';
+import { SeatReservation } from '../models/SeatReservation';
 import { Station, STATION_SEED } from '../models/Station';
 import { Session } from '../models/Session';
 import { hashPassword } from '../auth/password';
+import { shortCoach } from '../lib/catering';
+import { addDaysIso, ukTodayIso } from '../lib/time';
 
 export const DEMO_EMAIL = 'arthur.pendelton@gmail.com';
 export const DEMO_PASSWORD = 'railway2026';
+
+/** Ensure SeatReservation lock rows exist for every confirmed booking. */
+async function syncSeatReservations(): Promise<void> {
+  const confirmed = await Booking.find({ status: 'CONFIRMED' }).select(
+    '_id originCode destinationCode date time passengers'
+  );
+
+  for (const booking of confirmed) {
+    for (const passenger of booking.passengers ?? []) {
+      const coach = shortCoach(passenger.coach).toUpperCase();
+      const seat = passenger.seat.trim().toUpperCase();
+      if (!coach || !seat || coach === 'UNASSIGNED' || seat === 'UNASSIGNED') continue;
+
+      await SeatReservation.updateOne(
+        {
+          originCode: booking.originCode.toUpperCase(),
+          destinationCode: booking.destinationCode.toUpperCase(),
+          date: booking.date,
+          time: booking.time,
+          coach,
+          seat,
+        },
+        { $setOnInsert: { bookingId: booking._id } },
+        { upsert: true }
+      ).catch(() => {
+        // Ignore duplicate lock rows from legacy data.
+      });
+    }
+  }
+}
 
 /**
  * Bootstrap stations and demo account.
@@ -21,15 +54,25 @@ export async function seedDemoData(force = false): Promise<void> {
   const existing = await User.findOne({ email: DEMO_EMAIL });
 
   if (existing && !force) {
+    await syncSeatReservations();
     return;
   }
 
   if (existing && force) {
+    const oldBookings = await Booking.find({ userId: existing._id }).select('_id');
+    const oldIds = oldBookings.map((b) => b._id);
+    if (oldIds.length > 0) {
+      await SeatReservation.deleteMany({ bookingId: { $in: oldIds } });
+    }
     await Session.deleteMany({ userId: existing._id });
     await Booking.deleteMany({ userId: existing._id });
     await User.deleteOne({ _id: existing._id });
     console.log('Removed previous demo passenger.');
   }
+
+  const today = ukTodayIso();
+  const upcomingDate1 = addDaysIso(today, 3);
+  const upcomingDate2 = addDaysIso(today, 7);
 
   const user = await User.create({
     email: DEMO_EMAIL,
@@ -39,7 +82,7 @@ export async function seedDemoData(force = false): Promise<void> {
     railcard: {
       type: '16-25',
       number: 'RC-8849-2026-UK',
-      expiresAt: new Date('2027-08-14'),
+      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
       discountPercent: 34,
     },
     seatPreference: 'Window Seat (Forward)',
@@ -55,14 +98,14 @@ export async function seedDemoData(force = false): Promise<void> {
       originCode: 'EUS',
       destination: 'Manchester Piccadilly',
       destinationCode: 'MAN',
-      date: '2026-10-15',
+      date: upcomingDate1,
       time: '08:30',
       fareType: 'Advance',
       fareName: 'Advance Single',
       unitPrice: 36.47,
       price: 36.47,
       passengers: [
-        { name: 'Arthur Pendelton', coach: 'Coach B (Standard / Luggage Stacks)', seat: '14A' },
+        { name: 'Arthur Pendelton', coach: 'Coach B (Luggage & Standard)', seat: '14A' },
       ],
       status: 'CONFIRMED',
     },
@@ -73,21 +116,22 @@ export async function seedDemoData(force = false): Promise<void> {
       originCode: 'KGX',
       destination: 'Edinburgh Waverley',
       destinationCode: 'EDB',
-      date: '2026-10-18',
-      time: '09:00',
+      date: upcomingDate2,
+      time: '09:45',
       fareType: 'Off-Peak',
       fareName: 'Off-Peak Single',
       unitPrice: 82.9,
       price: 165.8,
       passengers: [
-        { name: 'Arthur Pendelton', coach: 'Coach E (Standard)', seat: '12' },
-        { name: 'Eleanor Pendelton', coach: 'Coach E (Standard)', seat: '13' },
+        { name: 'Arthur Pendelton', coach: 'Coach A (Quiet Zone)', seat: '2A' },
+        { name: 'Eleanor Pendelton', coach: 'Coach A (Quiet Zone)', seat: '2B' },
       ],
       status: 'CONFIRMED',
     },
   ]);
 
-  console.log(`Demo bookings seeded for ${user.email}`);
+  await syncSeatReservations();
+  console.log(`Demo bookings seeded for ${user.email} (${upcomingDate1}, ${upcomingDate2})`);
 }
 
 async function runStandaloneSeed() {

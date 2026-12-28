@@ -27,7 +27,7 @@ export function AuthScreen() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [railcardType, setRailcardType] = useState('16-25');
+  const [railcardType, setRailcardType] = useState('None');
   const [railcardNumber, setRailcardNumber] = useState('');
 
   const switchMode = (next: Mode) => {
@@ -48,6 +48,10 @@ export function AuthScreen() {
       }
       if (phone.trim() && !isValidIndianPhone(phone)) {
         setError(`Please enter a valid Indian mobile number (e.g. ${INDIAN_PHONE_EXAMPLE}).`);
+        return;
+      }
+      if (railcardType !== 'None' && railcardNumber.trim().length < 4) {
+        setError(`Please enter your ${railcardType} Railcard number (at least 4 characters).`);
         return;
       }
     }
@@ -232,6 +236,7 @@ export function AuthScreen() {
                 <label className={labelClass}>Railcard Number</label>
                 <input
                   type="text"
+                  required={railcardType !== 'None'}
                   value={railcardNumber}
                   onChange={(e) => setRailcardNumber(e.target.value)}
                   disabled={railcardType === 'None'}

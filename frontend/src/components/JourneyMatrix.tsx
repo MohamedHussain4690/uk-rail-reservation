@@ -6,7 +6,7 @@ import {
   ChevronLeft, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { getStations, getFares, Station, FareQuote } from '../lib/api';
-import { toLocalIsoDate } from '../lib/date';
+import { addDaysIso, defaultUkDeparture, ukNowTime, ukTodayIso } from '../lib/date';
 
 export interface RoutePrefill {
   originCode: string;
@@ -72,11 +72,12 @@ export function JourneyMatrix({
     loadStations();
   }, [loadStations]);
 
-  const today = new Date();
-  const todayIso = toLocalIsoDate(today);
-  const [selectedDate, setSelectedDate] = useState(todayIso);
-  const [selectedHour, setSelectedHour] = useState(8);
-  const [selectedMinute, setSelectedMinute] = useState(30);
+  const todayIso = ukTodayIso();
+  const maxDateIso = addDaysIso(todayIso, 90);
+  const initialDeparture = defaultUkDeparture();
+  const [selectedDate, setSelectedDate] = useState(initialDeparture.date);
+  const [selectedHour, setSelectedHour] = useState(initialDeparture.hour);
+  const [selectedMinute, setSelectedMinute] = useState(initialDeparture.minute);
   const [passengers, setPassengers] = useState(1);
   const [selectedFareType, setSelectedFareType] = useState<string | null>(null);
 
@@ -93,6 +94,14 @@ export function JourneyMatrix({
     if (timeMatch) {
       const hour = Math.min(23, Math.max(5, Number(timeMatch[1])));
       const minute = Number(timeMatch[2]);
+      const nowUk = ukNowTime();
+      if (selectedDate === todayIso && prefill.departureTime < nowUk) {
+        const tomorrow = addDaysIso(todayIso, 1);
+        setSelectedDate(tomorrow);
+        const [ty, tm] = tomorrow.split('-').map(Number);
+        setCurrentYear(ty);
+        setCurrentMonth(tm - 1);
+      }
       setSelectedHour(hour);
       setSelectedMinute(minute);
     }
@@ -104,15 +113,18 @@ export function JourneyMatrix({
   const [quotesLoading, setQuotesLoading] = useState(false);
   const [quotesError, setQuotesError] = useState<string | null>(null);
 
-  // Calendar View State
-  const [currentMonth, setCurrentMonth] = useState(today.getMonth());
-  const [currentYear, setCurrentYear] = useState(today.getFullYear());
+  // Calendar View State (aligned to UK date)
+  const [initYear, initMonth] = initialDeparture.date.split('-').map(Number);
+  const [currentMonth, setCurrentMonth] = useState(initMonth - 1);
+  const [currentYear, setCurrentYear] = useState(initYear);
 
   const formattedTimeString = `${String(selectedHour).padStart(2, '0')}:${String(selectedMinute).padStart(2, '0')}`;
   const isPeakTime = (selectedHour >= 6 && selectedHour <= 9) || (selectedHour >= 16 && selectedHour <= 19);
+  const isDepartureInPast = selectedDate < todayIso || (selectedDate === todayIso && formattedTimeString < ukNowTime());
+  const isOffPeakEligible = formattedTimeString >= '09:30';
 
-  // The concession is owned by the passenger profile, not this screen.
-  const hasRailcard = railcardType !== 'None';
+  // The concession is owned by the passenger profile (and verified server-side for expiry/number).
+  const hasRailcard = railcardType !== 'None' && railcardDiscount > 0;
   const sameStationSelected = Boolean(origin && destination && origin.code === destination.code);
 
   const loadQuotes = useCallback(() => {
@@ -168,9 +180,9 @@ export function JourneyMatrix({
       seatIncluded: true,
     }),
     buildFare('Off-Peak', {
-      description: 'Flexible travel on any off-peak service (after 09:30).',
+      description: 'Flexible travel on any off-peak service (09:30 or later).',
       rules: 'Refundable with £10 admin fee. No seat reservation needed.',
-      available: true,
+      available: isOffPeakEligible,
       splitTicketSaving: splitHint ? `Split at ${splitHint.via} saves ${splitHint.offPeak}` : undefined,
       seatIncluded: false,
     }),
@@ -189,7 +201,8 @@ export function JourneyMatrix({
     }),
   ];
 
-  const faresReady = !sameStationSelected && !quotesLoading && !quotesError && quotes.length > 0;
+  const faresReady =
+    !sameStationSelected && !isDepartureInPast && !quotesLoading && !quotesError && quotes.length > 0;
 
   const handleSwapStations = () => {
     const temp = origin;
@@ -198,7 +211,7 @@ export function JourneyMatrix({
   };
 
   const handleSelectFareClick = (fare: FareOption) => {
-    if (!origin || !destination || !faresReady) return;
+    if (!origin || !destination || !faresReady || !fare.available) return;
     setSelectedFareType(fare.type);
     setTimeout(() => {
       onSelectFare(fare, { origin, destination, date: selectedDate, time: formattedTimeString }, passengers);
@@ -212,9 +225,6 @@ export function JourneyMatrix({
   const startingDayOfWeek = firstDayOfMonth.getDay(); // 0 (Sun) to 6 (Sat)
 
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-  const maxDateObj = new Date();
-  maxDateObj.setMonth(maxDateObj.getMonth() + 3);
 
   const handlePrevMonth = () => {
     if (currentMonth === 0) {
@@ -406,10 +416,9 @@ export function JourneyMatrix({
 
                 {Array.from({ length: daysInMonth }).map((_, idx) => {
                   const dayNum = idx + 1;
-                  const dateObj = new Date(currentYear, currentMonth, dayNum);
-                  const isoStr = toLocalIsoDate(dateObj);
-                  const isPast = dateObj < new Date(today.getFullYear(), today.getMonth(), today.getDate());
-                  const isBeyondMax = dateObj > maxDateObj;
+                  const isoStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                  const isPast = isoStr < todayIso;
+                  const isBeyondMax = isoStr > maxDateIso;
                   const isDisabled = isPast || isBeyondMax;
                   const isSelected = selectedDate === isoStr;
                   const isToday = isoStr === todayIso;
@@ -451,17 +460,16 @@ export function JourneyMatrix({
                     { label: 'In 60 Days', days: 60 },
                     { label: 'In 90 Days (Max)', days: 89 }
                   ].map((item) => {
-                    const targetDate = new Date();
-                    targetDate.setDate(targetDate.getDate() + item.days);
-                    const isoStr = toLocalIsoDate(targetDate);
+                    const isoStr = addDaysIso(todayIso, item.days);
+                    const [ty, tm] = isoStr.split('-').map(Number);
                     const isSelected = selectedDate === isoStr;
                     return (
                       <button
                         key={item.label}
                         onClick={() => {
                           setSelectedDate(isoStr);
-                          setCurrentMonth(targetDate.getMonth());
-                          setCurrentYear(targetDate.getFullYear());
+                          setCurrentMonth(tm - 1);
+                          setCurrentYear(ty);
                         }}
                         className={`p-2.5 border text-xs font-mono font-bold transition-all text-left flex flex-col justify-between ${
                           isSelected
@@ -730,18 +738,28 @@ export function JourneyMatrix({
                   </div>
 
                   <motion.button
-                    whileHover={faresReady ? { scale: 1.02 } : undefined}
-                    whileTap={faresReady ? { scale: 0.98 } : undefined}
+                    whileHover={faresReady && fare.available ? { scale: 1.02 } : undefined}
+                    whileTap={faresReady && fare.available ? { scale: 0.98 } : undefined}
                     onClick={() => handleSelectFareClick(fare)}
-                    disabled={!faresReady}
+                    disabled={!faresReady || !fare.available}
                     className={`w-full py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center space-x-2 border transition-colors ${
-                      faresReady
+                      faresReady && fare.available
                         ? 'bg-[#0B192C] hover:bg-slate-800 text-white border-[#0B192C]'
                         : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
                     }`}
                   >
-                    <span>{isSelected ? 'Selected...' : faresReady ? 'Select & Book' : 'Awaiting Fares'}</span>
-                    <ArrowRight className={`w-3.5 h-3.5 ${faresReady ? 'text-railAmber' : 'text-gray-400'}`} />
+                    <span>
+                      {isSelected
+                        ? 'Selected...'
+                        : isDepartureInPast
+                        ? 'Time Passed (UK)'
+                        : !fare.available
+                        ? 'Valid From 09:30'
+                        : faresReady
+                        ? 'Select & Book'
+                        : 'Awaiting Fares'}
+                    </span>
+                    <ArrowRight className={`w-3.5 h-3.5 ${faresReady && fare.available ? 'text-railAmber' : 'text-gray-400'}`} />
                   </motion.button>
                 </div>
               </motion.div>

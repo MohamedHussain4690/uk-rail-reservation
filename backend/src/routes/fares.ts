@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth } from '../auth/session';
-import { quoteFares } from '../lib/fares';
+import { effectiveRailcardDiscount, quoteFares } from '../lib/fares';
 
 const router = Router();
 
@@ -8,8 +8,8 @@ const router = Router();
  * GET /api/fares?originCode=KGX&destinationCode=EDB
  *
  * Authoritative fare quotes for the signed-in passenger. The railcard discount
- * comes from the stored profile rather than the query string, so the planner
- * can display exactly what the booking endpoint will charge.
+ * comes from the stored profile (verified for number and expiry) rather than
+ * the query string, so the planner displays exactly what checkout will charge.
  */
 router.get('/', requireAuth, (req: Request, res: Response) => {
   const originCode = String(req.query.originCode ?? '').trim().toUpperCase();
@@ -23,10 +23,12 @@ router.get('/', requireAuth, (req: Request, res: Response) => {
     return;
   }
 
+  const discount = effectiveRailcardDiscount(req.user!.railcard);
   res.json({
     success: true,
     railcard: req.user!.railcard,
-    fares: quoteFares(originCode, destinationCode, req.user!.railcard.discountPercent),
+    effectiveDiscountPercent: discount,
+    fares: quoteFares(originCode, destinationCode, discount),
   });
 });
 
