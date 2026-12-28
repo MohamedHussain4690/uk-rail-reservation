@@ -11,7 +11,7 @@ import {
   AlertCircle,
   RefreshCw,
 } from 'lucide-react';
-import { BookingPassenger, getBookings } from '../lib/api';
+import { BookingPassenger, getBookings, updateCateringOrderStatus } from '../lib/api';
 import { usePantry } from '../context/PantryContext';
 import type { CateringOrder, DeliveryStatus } from '../data/pantryMenu';
 
@@ -121,6 +121,21 @@ export function TicketSummary({
   const [issuedAt, setIssuedAt] = useState<string>(
     () => createdAt ?? initialCateringOrders?.[0]?.placedAt ?? ''
   );
+  const [advancingOrderId, setAdvancingOrderId] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  const handleAdvanceStatus = async (orderId: string, nextStatus: DeliveryStatus) => {
+    setAdvancingOrderId(orderId);
+    setStatusError(null);
+    try {
+      const result = await updateCateringOrderStatus(orderId, nextStatus);
+      setCateringOrders(result.updatedOrders);
+    } catch (err) {
+      setStatusError((err as Error).message);
+    } finally {
+      setAdvancingOrderId(null);
+    }
+  };
 
   useEffect(() => {
     if (createdAt) setIssuedAt(createdAt);
@@ -839,10 +854,36 @@ export function TicketSummary({
                         </span>
                         <span>Placed {formatPlacedAt(order.placedAt)}</span>
                       </div>
+
+                      {step < DINING_STEPS.length - 1 && (
+                        <div className="border-t border-[#0B192C]/10 bg-white px-3 py-1.5 flex items-center justify-between gap-2 no-print print:hidden">
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-gray-500">
+                            Galley Demo Control
+                          </span>
+                          <button
+                            type="button"
+                            disabled={advancingOrderId === order.orderId}
+                            onClick={() =>
+                              handleAdvanceStatus(order.orderId, DINING_STEPS[step + 1].id)
+                            }
+                            className="border border-[#0B192C]/25 bg-[#F8F9FA] hover:bg-[#0B192C] hover:text-white px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wider text-[#0B192C] transition-colors disabled:opacity-50"
+                          >
+                            {advancingOrderId === order.orderId
+                              ? 'Updating…'
+                              : `Mark ${DINING_STEPS[step + 1].label}`}
+                          </button>
+                        </div>
+                      )}
                     </article>
                   );
                 })}
               </div>
+
+              {statusError && (
+                <div className="mt-2 border border-red-300 bg-red-50 px-3 py-2 font-mono text-[10px] text-red-800 no-print print:hidden">
+                  {statusError}
+                </div>
+              )}
             </section>
           )}
 

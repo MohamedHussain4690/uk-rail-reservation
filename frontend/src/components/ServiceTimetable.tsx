@@ -255,13 +255,13 @@ export function ServiceTimetable({ onSelectService, railcardDiscount = 0 }: Serv
           <div className="flex items-center space-x-2">
             <span className="w-2.5 h-2.5 bg-railAmber rounded-full"></span>
             <div>
-              <h2 className="font-bold text-sm tracking-wide uppercase text-[#0B192C]">Live Departure Slots & Calling Points Roster</h2>
-              <p className="text-xs text-gray-500 font-mono mt-0.5">Real-time National Rail CRS feed with TOC operator tags, platform statuses, and intermediate stops.</p>
+              <h2 className="font-bold text-sm tracking-wide uppercase text-[#0B192C]">Departure Slots &amp; Calling Points Roster</h2>
+              <p className="text-xs text-gray-500 font-mono mt-0.5">Sample timetable roster with TOC operator tags, platform statuses, and intermediate stops. Fares are quoted live from the API.</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
             <span className="text-xs font-mono bg-gray-100 text-gray-700 px-2.5 py-1 border border-[#0B192C]/12">
-              FEED: LIVE CRS • 6 SERVICES ACTIVE
+              TIMETABLE: SAMPLE ROSTER • 6 SERVICES
             </span>
           </div>
         </div>

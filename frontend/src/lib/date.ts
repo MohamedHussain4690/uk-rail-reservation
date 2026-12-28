@@ -30,6 +30,20 @@ export function ukNowTime(now: Date = new Date()): string {
     .replace(/^24:/, '00:');
 }
 
+/** Current UK clock string with accurate GMT / BST timezone abbreviation. */
+export function formatUkClockWithZone(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZoneName: 'short',
+  })
+    .format(now)
+    .replace(/^24:/, '00:');
+}
+
 /** Add `days` calendar days to a YYYY-MM-DD date string. */
 export function addDaysIso(isoDate: string, days: number): string {
   const [y, m, d] = isoDate.split('-').map(Number);

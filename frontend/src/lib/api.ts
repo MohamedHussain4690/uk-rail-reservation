@@ -9,7 +9,7 @@
  * automatically because the proxy keeps everything on one origin.
  */
 
-import type { CateringOrder } from '../data/pantryMenu';
+import type { CateringOrder, DeliveryStatus } from '../data/pantryMenu';
 
 export interface Station {
   name: string;
@@ -395,4 +395,28 @@ export function postCateringOrder(
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export interface CateringStatusResponse {
+  success: boolean;
+  orderId: string;
+  deliveryStatus: DeliveryStatus;
+  updatedOrders: CateringOrder[];
+}
+
+/**
+ * PATCH /api/catering/order/:orderId/status — advance a catering order's
+ * delivery lifecycle (`confirmed` -> `galley_prep` -> `in_transit` -> `delivered`).
+ */
+export function updateCateringOrderStatus(
+  orderId: string,
+  deliveryStatus: DeliveryStatus
+): Promise<CateringStatusResponse> {
+  return request<CateringStatusResponse>(
+    `/catering/order/${encodeURIComponent(orderId)}/status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ deliveryStatus }),
+    }
+  );
 }

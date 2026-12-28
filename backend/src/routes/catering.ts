@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express';
 import {
   Booking,
+  DELIVERY_STATUSES,
+  DeliveryStatus,
   IBooking,
   cateringOrdersTotal,
   toPublicBooking,
@@ -310,5 +312,90 @@ async function pushOrders(
 
   return null;
 }
+
+/**
+ * PATCH /api/catering/order/:orderId/status
+ *
+ * Advances a catering order along its delivery lifecycle:
+ * confirmed -> galley_prep -> in_transit -> delivered.
+ */
+router.patch('/order/:orderId/status', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const orderId = String(req.params.orderId ?? '').trim().toUpperCase();
+    const nextStatus = String((req.body ?? {}).deliveryStatus ?? '').trim() as DeliveryStatus;
+
+    if (!orderId) {
+      res.status(400).json({ success: false, message: 'orderId is required.' });
+      return;
+    }
+
+    const nextIdx = DELIVERY_STATUSES.indexOf(nextStatus);
+    if (nextIdx < 0) {
+      res.status(400).json({
+        success: false,
+        message: `Unknown deliveryStatus. Expected one of: ${DELIVERY_STATUSES.join(', ')}.`,
+      });
+      return;
+    }
+
+    const userId = req.user!._id.toString();
+    const booking = await Booking.findOne({
+      userId,
+      'cateringOrders.orderId': orderId,
+    });
+
+    if (!booking) {
+      res.status(404).json({
+        success: false,
+        message: `No catering order found for ${orderId}.`,
+      });
+      return;
+    }
+
+    if (booking.status === 'CANCELLED') {
+      res.status(400).json({
+        success: false,
+        message: 'Cannot update catering status on a cancelled reservation.',
+      });
+      return;
+    }
+
+    const currentOrder = booking.cateringOrders.find((order) => order.orderId === orderId);
+    if (!currentOrder) {
+      res.status(404).json({ success: false, message: `No catering order found for ${orderId}.` });
+      return;
+    }
+
+    const currentIdx = DELIVERY_STATUSES.indexOf(currentOrder.deliveryStatus);
+    if (nextIdx < currentIdx) {
+      res.status(400).json({
+        success: false,
+        message: `Cannot revert order ${orderId} from ${currentOrder.deliveryStatus} back to ${nextStatus}.`,
+      });
+      return;
+    }
+
+    const updated = await Booking.findOneAndUpdate(
+      { _id: booking._id, userId, status: 'CONFIRMED', 'cateringOrders.orderId': orderId },
+      { $set: { 'cateringOrders.$.deliveryStatus': nextStatus } },
+      { new: true, runValidators: true }
+    );
+
+    if (!updated) {
+      res.status(404).json({ success: false, message: `No catering order found for ${orderId}.` });
+      return;
+    }
+
+    res.json({
+      success: true,
+      orderId,
+      deliveryStatus: nextStatus,
+      updatedOrders: toPublicBooking(updated).cateringOrders,
+    });
+  } catch (err) {
+    console.error('catering status update failed:', err);
+    res.status(500).json({ success: false, message: 'Could not update the catering order status.' });
+  }
+});
 
 export default router;

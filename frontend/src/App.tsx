@@ -12,7 +12,7 @@ import { ProfilePanel } from './components/ProfilePanel';
 import { TicketWallet } from './components/TicketWallet';
 import { PantryMenu } from './components/PantryMenu';
 import { createBooking, BookingResponse, Station, User, BookingPassenger } from './lib/api';
-import { isRailcardValid } from './lib/date';
+import { formatUkClockWithZone, isRailcardValid } from './lib/date';
 import type { CateringOrder } from './data/pantryMenu';
 import { useAuth } from './lib/auth';
 import { PantryProvider, PantryReservation, usePantry } from './context/PantryContext';
@@ -158,7 +158,7 @@ function RailReservationShell({
   const [routePrefill, setRoutePrefill] = useState<RoutePrefill | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
-  const [timeTicker, setTimeTicker] = useState(new Date().toLocaleTimeString());
+  const [timeTicker, setTimeTicker] = useState(() => formatUkClockWithZone());
 
   useEffect(() => {
     // Ensure light mode is permanently set on document
@@ -168,7 +168,7 @@ function RailReservationShell({
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setTimeTicker(new Date().toLocaleTimeString());
+      setTimeTicker(formatUkClockWithZone());
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -249,23 +249,29 @@ function RailReservationShell({
 
   return (
       <div className="min-h-screen bg-[#F8F9FA] text-[#0B192C] flex flex-col font-sans transition-colors duration-200 print-sheet">
-        {/* Live Status Ticker */}
+        {/* Sample Service Ticker */}
         <div className="bg-[#0B192C] text-white px-4 py-2.5 text-xs font-mono tracking-wider flex items-center justify-between border-b border-white/10 overflow-hidden no-print print:hidden">
           <div className="flex items-center space-x-3 whitespace-nowrap overflow-hidden">
             <div className="flex items-center space-x-2 shrink-0">
               <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping inline-block"></span>
-              <span className="bg-railRed text-white px-1.5 py-0.5 text-[10px] font-bold rounded-none uppercase">Live Feed</span>
+              <span className="bg-railRed text-white px-1.5 py-0.5 text-[10px] font-bold rounded-none uppercase">Demo Notice</span>
             </div>
             <div className="flex space-x-8 animate-[marquee_25s_linear_infinite]">
-              <span className="text-railAmber font-semibold">NORTHERN LINE: MINOR DELAYS (SIGNAL FAULT NEAR CREWE)</span>
+              <span className="text-railAmber font-semibold">NORTHERN LINE: MINOR DELAYS (SAMPLE ADVISORY NEAR CREWE)</span>
               <span className="text-gray-400">•</span>
-              <span>WEST COAST MAIN LINE: GOOD SERVICE • ALL AVANTI & LNER SERVICES RUNNING ON SCHEDULE</span>
+              <span>WEST COAST MAIN LINE: GOOD SERVICE • DEMO TIMETABLE OPERATING NORMALLY</span>
               <span className="text-gray-400">•</span>
-              <span className="text-emerald-400">EAST COAST MAIN LINE: ON TIME • PEAK CAPACITY NORMAL</span>
+              <span className="text-emerald-400">EAST COAST MAIN LINE: ON TIME • SAMPLE CAPACITY NORMAL</span>
+              <span className="text-gray-400">•</span>
+              <span className="text-railAmber font-semibold">NORTHERN LINE: MINOR DELAYS (SAMPLE ADVISORY NEAR CREWE)</span>
+              <span className="text-gray-400">•</span>
+              <span>WEST COAST MAIN LINE: GOOD SERVICE • DEMO TIMETABLE OPERATING NORMALLY</span>
+              <span className="text-gray-400">•</span>
+              <span className="text-emerald-400">EAST COAST MAIN LINE: ON TIME • SAMPLE CAPACITY NORMAL</span>
             </div>
           </div>
           <div className="flex items-center space-x-4 pl-4 shrink-0">
-            <span className="text-gray-300 flex items-center"><Clock className="w-3.5 h-3.5 mr-1 text-railAmber" /> {timeTicker} BST</span>
+            <span className="text-gray-300 flex items-center"><Clock className="w-3.5 h-3.5 mr-1 text-railAmber" /> {timeTicker}</span>
             <span className="text-gray-400 hidden sm:inline">SYS_ID: UKR-9984-A</span>
           </div>
         </div>
@@ -639,7 +645,7 @@ function RailReservationShell({
 
                 <div className="pt-4 border-t border-[#0B192C]/12 flex items-center justify-between text-xs font-mono text-gray-500">
                   <span>Network Protocol: NR-TELEGRAPH-2026</span>
-                  <span>Automatic Refresh Every 30s</span>
+                  <span>Static Demo Snapshot</span>
                 </div>
               </div>
             </div>
