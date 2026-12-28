@@ -15,8 +15,13 @@ declare global {
   }
 }
 
+function isSecureRequest(req?: Request): boolean {
+  if (!req) return process.env.NODE_ENV === 'production';
+  return req.secure || req.get('x-forwarded-proto') === 'https';
+}
+
 /** Create a session document and set the httpOnly cookie. */
-export async function createSession(userId: string, res: Response): Promise<void> {
+export async function createSession(userId: string, res: Response, req?: Request): Promise<void> {
   const sid = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
 
@@ -25,7 +30,7 @@ export async function createSession(userId: string, res: Response): Promise<void
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureRequest(req),
     expires: expiresAt,
     path: '/',
   });
@@ -37,7 +42,12 @@ export async function destroySession(req: Request, res: Response): Promise<void>
   if (sid) {
     await Session.deleteOne({ sid });
   }
-  res.clearCookie(SESSION_COOKIE, { path: '/' });
+  res.clearCookie(SESSION_COOKIE, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isSecureRequest(req),
+  });
 }
 
 /** Populate req.user when a valid, unexpired session cookie is present. */

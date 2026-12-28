@@ -7,10 +7,10 @@ import { isValidIndianPhone, normaliseIndianPhone, INDIAN_PHONE_EXAMPLE } from '
 
 const RAILCARD_OPTIONS = [
   { value: 'None', label: 'No Railcard (Standard)' },
-  { value: '16-25', label: '16-25 Railcard (1/3 Off)' },
-  { value: 'Senior', label: 'Senior Railcard (1/3 Off)' },
-  { value: 'Two Together', label: 'Two Together (1/3 Off)' },
-  { value: 'Network', label: 'Network Railcard (1/3 Off)' },
+  { value: '16-25', label: '16-25 Railcard (34% Off)' },
+  { value: 'Senior', label: 'Senior Railcard (34% Off)' },
+  { value: 'Two Together', label: 'Two Together (34% Off)' },
+  { value: 'Network', label: 'Network Railcard (34% Off)' },
 ];
 
 const SEAT_PREFERENCES = ['Window Seat (Forward)', 'Window Seat (Backward)', 'Aisle Seat', 'Quiet Coach'];
@@ -253,7 +253,7 @@ export function ProfilePanel() {
                                 })
                               : '—'
                           } • ${user.railcard.discountPercent}% off fares`
-                        : 'Add a railcard to save 33% on fares'}
+                        : 'Add a railcard to save 34% on fares'}
                     </div>
                   </div>
                   <span

@@ -11,10 +11,10 @@ type Mode = 'login' | 'register';
 
 const RAILCARD_OPTIONS = [
   { value: 'None', label: 'No Railcard (Standard)' },
-  { value: '16-25', label: '16-25 Railcard (1/3 Off)' },
-  { value: 'Senior', label: 'Senior Railcard (1/3 Off)' },
-  { value: 'Two Together', label: 'Two Together (1/3 Off)' },
-  { value: 'Network', label: 'Network Railcard (1/3 Off)' },
+  { value: '16-25', label: '16-25 Railcard (34% Off)' },
+  { value: 'Senior', label: 'Senior Railcard (34% Off)' },
+  { value: 'Two Together', label: 'Two Together (34% Off)' },
+  { value: 'Network', label: 'Network Railcard (34% Off)' },
 ];
 
 export function AuthScreen() {

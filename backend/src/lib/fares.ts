@@ -35,8 +35,9 @@ const round2 = (value: number): number => Number(value.toFixed(2));
  * Mirrors the multiplier the planner has always used, so prices do not shift.
  */
 export function routeMultiplier(originCode: string, destinationCode: string): number {
-  if (originCode === 'KGX' && destinationCode === 'EDB') return 1.6;
-  if (originCode === 'EUS' && destinationCode === 'MAN') return 1.3;
+  const pair = [originCode.toUpperCase(), destinationCode.toUpperCase()].sort().join('-');
+  if (pair === 'EDB-KGX') return 1.6;
+  if (pair === 'EUS-MAN') return 1.3;
   return 1;
 }
 

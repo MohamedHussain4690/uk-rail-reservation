@@ -240,7 +240,7 @@ router.post('/order', requireAuth, async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      updatedOrders: updated.cateringOrders,
+      updatedOrders: toPublicBooking(updated).cateringOrders,
     });
   } catch (err) {
     console.error('catering order failed:', err);
@@ -249,7 +249,9 @@ router.post('/order', requireAuth, async (req: Request, res: Response) => {
 });
 
 /**
- * Push the prepared orders in one atomic update. The unique index on
+ * Push the prepared orders in one atomic compare-and-swap update so decimal
+ * totals are always penny-rounded (never IEEE 754 `$inc` drift) and concurrent
+ * requests cannot overwrite each other. The unique index on
  * `cateringOrders.orderId` can reject a same-millisecond collision, so the
  * batch is regenerated with a later id run and retried.
  */
@@ -259,33 +261,38 @@ async function pushOrders(
   userId: string
 ): Promise<IBooking | null> {
   const addedFoodTotal = cateringOrdersTotal(prepared);
-  const existingFoodTotal =
-    typeof booking.foodTotal === 'number'
-      ? booking.foodTotal
-      : cateringOrdersTotal(booking.cateringOrders ?? []);
-  const hasUnifiedTotal =
-    typeof booking.totalFare === 'number' && typeof booking.foodTotal === 'number';
+  let currentBooking: IBooking = booking;
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    const batch = withOrderIds(prepared, booking.originCode, attempt);
+    const existingOrders = currentBooking.cateringOrders ?? [];
+    const expectedCount = existingOrders.length;
+    const existingFoodTotal = cateringOrdersTotal(existingOrders);
     const nextFoodTotal = Math.round((existingFoodTotal + addedFoodTotal) * 100) / 100;
     const nextTotalFare =
-      Math.round(((Number(booking.price) || 0) + nextFoodTotal) * 100) / 100;
+      Math.round(((Number(currentBooking.price) || 0) + nextFoodTotal) * 100) / 100;
+    const batch = withOrderIds(prepared, currentBooking.originCode, attempt);
 
     try {
-      return await Booking.findOneAndUpdate(
-        { _id: booking._id, userId, status: 'CONFIRMED' },
-        hasUnifiedTotal
-          ? {
-              $push: { cateringOrders: { $each: batch } },
-              $inc: { foodTotal: addedFoodTotal, totalFare: addedFoodTotal },
-            }
-          : {
-              $push: { cateringOrders: { $each: batch } },
-              $set: { foodTotal: nextFoodTotal, totalFare: nextTotalFare },
-            },
+      const updated = await Booking.findOneAndUpdate(
+        {
+          _id: currentBooking._id,
+          userId,
+          status: 'CONFIRMED',
+          $expr: { $eq: [{ $size: { $ifNull: ['$cateringOrders', []] } }, expectedCount] },
+        },
+        {
+          $push: { cateringOrders: { $each: batch } },
+          $set: { foodTotal: nextFoodTotal, totalFare: nextTotalFare },
+        },
         { new: true, runValidators: true }
       );
+
+      if (updated) return updated;
+
+      // Another write changed the reservation concurrently; re-read and retry.
+      const fresh = await Booking.findOne({ _id: currentBooking._id, userId, status: 'CONFIRMED' });
+      if (!fresh) return null;
+      currentBooking = fresh;
     } catch (err) {
       const duplicate = (err as { code?: number }).code === 11000;
       if (duplicate && attempt < 2) continue;

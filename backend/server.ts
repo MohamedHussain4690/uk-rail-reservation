@@ -16,7 +16,35 @@ import stationRoutes from './src/routes/stations';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors({ origin: true, credentials: true }));
+// Respect X-Forwarded-Proto from reverse proxies (e.g. Render) so req.secure is accurate.
+app.set('trust proxy', 1);
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
+  'http://localhost:5000',
+  'http://127.0.0.1:5000',
+  'https://uk-rail-reservation.onrender.com',
+];
+const ALLOWED_ORIGINS = new Set(
+  process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
+    : DEFAULT_ALLOWED_ORIGINS
+);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow same-origin / non-browser requests with no Origin header.
+      if (!origin || ALLOWED_ORIGINS.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(cookieParser());
 

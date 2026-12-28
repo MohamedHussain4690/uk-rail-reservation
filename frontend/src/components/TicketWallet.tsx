@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Ticket, RefreshCw, AlertCircle, Download, Ban, MapPin, Calendar, Clock, Armchair,
+  Ticket, RefreshCw, AlertCircle, Ban, MapPin, Calendar, Clock, Armchair,
 } from 'lucide-react';
 import { getBookings, cancelBooking, Booking } from '../lib/api';
 

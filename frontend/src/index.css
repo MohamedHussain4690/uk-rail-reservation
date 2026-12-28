@@ -9,6 +9,16 @@
   }
 }
 
+/* Live status ticker scroll animation */
+@keyframes marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
 /* ── E-ticket export ───────────────────────────────────────────────────────
    Passengers export their pass with the browser's print dialog ("Save as
    PDF"). The ticket is a single slip, so it must come out on one sheet with
@@ -24,10 +34,10 @@
   html,
   body {
     width: 285mm;
-    height: 134mm;
+    min-height: 134mm;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #0b192c !important;
     /* Without this, Chrome and Safari drop the background colours and the
@@ -45,12 +55,11 @@
   .print-sheet {
     display: block !important;
     width: 285mm !important;
-    height: 134mm !important;
     min-height: 0 !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     background: #ffffff !important;
     break-after: avoid;
     page-break-after: avoid;

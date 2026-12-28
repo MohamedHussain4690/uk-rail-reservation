@@ -11,6 +11,26 @@ export const MAX_ORDER_LINES = 40;
 export const MAX_LINE_QUANTITY = 20;
 export const MAX_MILESTONE_LENGTH = 120;
 
+/**
+ * Authoritative server-side pantry catalogue (GBP, VAT inclusive).
+ * Mirrors `frontend/src/data/pantryMenu.ts` so prices can never be forged by
+ * editing a request body.
+ */
+export const PANTRY_CATALOGUE: Readonly<Record<string, { name: string; price: number }>> = {
+  'cumberland-sausage-roll': { name: 'Cumberland Sausage Roll', price: 4.5 },
+  'artisan-porridge-pot': { name: 'Artisan Porridge Pot', price: 3.2 },
+  'smoked-salmon-bagel': { name: 'Smoked Salmon Bagel', price: 5.8 },
+  'cheddar-chutney-sandwich': { name: 'Mature Cheddar & Chutney Sandwich', price: 4.95 },
+  'hot-roast-beef-baguette': { name: 'Hot Roast Beef Baguette', price: 6.2 },
+  'vegan-mezze-box': { name: 'Vegan Mezze Box', price: 5.5 },
+  'camden-hells-lager': { name: 'Camden Hells Lager', price: 4.8 },
+  'english-sparkling-wine': { name: 'English Sparkling Wine', price: 7.5 },
+  'yorkshire-tea': { name: 'Yorkshire Tea', price: 2.4 },
+  'flat-white': { name: 'Flat White', price: 3.1 },
+  'tyrrells-crisps': { name: 'Tyrrells Crisps', price: 1.8 },
+  'clotted-cream-scone': { name: 'Clotted Cream Scone', price: 3.4 },
+};
+
 /** A prepared order, waiting for its generated id before persistence. */
 export type PreparedOrder = Omit<ICateringOrder, 'orderId'>;
 
@@ -69,18 +89,25 @@ export function parseItems(raw: unknown): ICateringItem[] | string {
   for (let index = 0; index < raw.length; index++) {
     const entry = (raw[index] ?? {}) as Record<string, unknown>;
     const itemId = String(entry.itemId ?? '').trim();
-    const name = String(entry.name ?? '').trim();
     const quantity = Number(entry.quantity);
-    const unitPrice = Number(entry.unitPrice);
 
-    if (!itemId || !name) {
-      return `Item ${index + 1} needs an itemId and a name.`;
+    if (!itemId) {
+      return `Item ${index + 1} needs an itemId.`;
+    }
+    const catalogueEntry = Object.prototype.hasOwnProperty.call(PANTRY_CATALOGUE, itemId)
+      ? PANTRY_CATALOGUE[itemId]
+      : undefined;
+    if (!catalogueEntry) {
+      return `Item ${index + 1} (${itemId}) is not on the current pantry menu.`;
     }
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) {
       return `Item ${index + 1} must have a whole quantity between 1 and ${MAX_LINE_QUANTITY}.`;
     }
-    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-      return `Item ${index + 1} has an invalid unit price.`;
+    if (entry.unitPrice !== undefined && entry.unitPrice !== null && `${entry.unitPrice}` !== '') {
+      const suppliedPrice = Number(entry.unitPrice);
+      if (!Number.isFinite(suppliedPrice) || Math.abs(suppliedPrice - catalogueEntry.price) > 0.005) {
+        return `Item ${index + 1} (${catalogueEntry.name}) price does not match the menu; expected £${catalogueEntry.price.toFixed(2)}.`;
+      }
     }
     if (seen.has(itemId)) {
       return `Item ${itemId} appears twice; send one line with the combined quantity.`;
@@ -89,9 +116,9 @@ export function parseItems(raw: unknown): ICateringItem[] | string {
     seen.add(itemId);
     items.push({
       itemId,
-      name,
+      name: catalogueEntry.name,
       quantity,
-      unitPrice: Math.round(unitPrice * 100) / 100,
+      unitPrice: catalogueEntry.price,
     });
   }
 

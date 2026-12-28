@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Train,
   CheckCircle2,
@@ -424,10 +424,13 @@ export function TicketSummary({
     cateringOrders.length > 0
       ? Math.round(cateringOrders.reduce((sum, order) => sum + order.totalAmount, 0) * 100) / 100
       : foodTotal ?? 0;
+  const computedTotal = Number((railNetTotal + resolvedFoodTotal).toFixed(2));
   const total =
-    totalFare !== undefined && cateringOrders.length === (initialCateringOrders?.length ?? 0)
+    totalFare !== undefined && Math.abs(totalFare - computedTotal) < 0.005
       ? totalFare
-      : Number((railNetTotal + resolvedFoodTotal).toFixed(2));
+      : computedTotal;
+  const travelClassLabel = fare.type === 'First Class' ? 'FIRST CLASS' : 'STANDARD CLASS';
+  const passBadgeLabel = `NATIONAL RAIL ${fare.type.toUpperCase()}`;
 
   // A batch writes one order per passenger; count seats rather than orders so
   // a passenger who ordered twice still counts once in the section summary.
@@ -482,7 +485,7 @@ export function TicketSummary({
 
             <div className="flex justify-between items-start border-b border-slate-900/30 pb-4 mb-4 print:pb-1 print:mb-1">
               <div>
-                <span className="text-[10px] print:text-[8px] bg-slate-950 text-white px-2 py-0.5 font-bold uppercase">NATIONAL RAIL SINGLE</span>
+                <span className="text-[10px] print:text-[8px] bg-slate-950 text-white px-2 py-0.5 font-bold uppercase">{passBadgeLabel}</span>
                 <div className="text-xl print:text-sm font-bold tracking-tight mt-1 print:mt-0.5">{fare.name}</div>
               </div>
               <div className="text-right">
@@ -491,8 +494,8 @@ export function TicketSummary({
                   {resolvedFoodTotal > 0
                     ? `RAIL £${railNetTotal.toFixed(2)} + DINING £${resolvedFoodTotal.toFixed(2)}`
                     : passengers.length === 1
-                    ? 'STANDARD CLASS'
-                    : `${passengers.length} × £${unitPrice.toFixed(2)} · STANDARD CLASS`}
+                    ? travelClassLabel
+                    : `${passengers.length} × £${unitPrice.toFixed(2)} · ${travelClassLabel}`}
                 </div>
               </div>
             </div>

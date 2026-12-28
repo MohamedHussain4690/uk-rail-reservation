@@ -1,13 +1,19 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import {
-  Train, Clock, ArrowRight, ArrowLeftRight, MapPin, Sparkles,
-  ShieldCheck, CheckCircle2, Ticket, Users, AlertCircle, Info,
-  ChevronRight, Tag, Percent, Calendar as CalendarIcon, Sunrise, Sunset,
-  ChevronLeft, RefreshCw
+  Clock, ArrowRight, ArrowLeftRight, Sparkles,
+  ChevronRight, Percent, Calendar as CalendarIcon,
+  ChevronLeft, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { getStations, getFares, Station, FareQuote } from '../lib/api';
 import { toLocalIsoDate } from '../lib/date';
+
+export interface RoutePrefill {
+  originCode: string;
+  destinationCode: string;
+  departureTime: string;
+  key: string;
+}
 
 export interface FareOption {
   type: 'Advance' | 'Off-Peak' | 'Anytime' | 'First Class';
@@ -30,9 +36,16 @@ interface JourneyMatrixProps {
   /** Railcard discount percentage from the authenticated passenger profile. */
   railcardDiscount?: number;
   railcardType?: string;
+  /** Pre-fill route and departure time when coming from Live Departures. */
+  prefill?: RoutePrefill | null;
 }
 
-export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType = 'None' }: JourneyMatrixProps) {
+export function JourneyMatrix({
+  onSelectFare,
+  railcardDiscount = 0,
+  railcardType = 'None',
+  prefill,
+}: JourneyMatrixProps) {
   // Stations come from the backend (/api/stations) rather than a local copy.
   const [stations, setStations] = useState<Station[]>([]);
   const [origin, setOrigin] = useState<Station | null>(null);
@@ -67,6 +80,24 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
   const [passengers, setPassengers] = useState(1);
   const [selectedFareType, setSelectedFareType] = useState<string | null>(null);
 
+  // Apply route/time prefill selected from Live Departures once stations are loaded.
+  useEffect(() => {
+    if (!prefill || stations.length === 0) return;
+    const nextOrigin = stations.find((s) => s.code === prefill.originCode);
+    const nextDest = stations.find((s) => s.code === prefill.destinationCode);
+    if (nextOrigin && nextDest && nextOrigin.code !== nextDest.code) {
+      setOrigin(nextOrigin);
+      setDestination(nextDest);
+    }
+    const timeMatch = /^(\d{2}):(\d{2})$/.exec(prefill.departureTime);
+    if (timeMatch) {
+      const hour = Math.min(23, Math.max(5, Number(timeMatch[1])));
+      const minute = Number(timeMatch[2]);
+      setSelectedHour(hour);
+      setSelectedMinute(minute);
+    }
+  }, [prefill, stations]);
+
   // Fares are priced by the server from its own table and the linked railcard,
   // so the figure on the card is exactly what checkout will charge.
   const [quotes, setQuotes] = useState<FareQuote[]>([]);
@@ -82,9 +113,10 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
 
   // The concession is owned by the passenger profile, not this screen.
   const hasRailcard = railcardType !== 'None';
+  const sameStationSelected = Boolean(origin && destination && origin.code === destination.code);
 
   const loadQuotes = useCallback(() => {
-    if (!origin || !destination) return;
+    if (!origin || !destination || origin.code === destination.code) return;
     setQuotesLoading(true);
     setQuotesError(null);
     getFares(origin.code, destination.code)
@@ -99,6 +131,15 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
   useEffect(() => {
     loadQuotes();
   }, [loadQuotes]);
+
+  const routePair =
+    origin && destination ? [origin.code, destination.code].sort().join('-') : '';
+  const splitHint =
+    routePair === 'EUS-MAN'
+      ? { via: 'Crewe [CRE]', advance: '£14.20', offPeak: '£8.50', first: '£28.40', headline: '£18.40' }
+      : routePair === 'EDB-KGX'
+      ? { via: 'York [YRK]', advance: '£19.60', offPeak: '£11.20', first: '£32.00', headline: '£19.60' }
+      : null;
 
   /** Pair the planner's descriptive copy with the server's authoritative price. */
   const buildFare = (
@@ -123,14 +164,14 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
       description: `Stated train (${formattedTimeString}) only. Lowest available price on this service.`,
       rules: 'Non-refundable. Seat reservation compulsory.',
       available: true,
-      splitTicketSaving: 'Split at Crewe saves £14.20',
+      splitTicketSaving: splitHint ? `Split at ${splitHint.via} saves ${splitHint.advance}` : undefined,
       seatIncluded: true,
     }),
     buildFare('Off-Peak', {
       description: 'Flexible travel on any off-peak service (after 09:30).',
       rules: 'Refundable with £10 admin fee. No seat reservation needed.',
       available: true,
-      splitTicketSaving: 'Split at Rugby saves £8.50',
+      splitTicketSaving: splitHint ? `Split at ${splitHint.via} saves ${splitHint.offPeak}` : undefined,
       seatIncluded: false,
     }),
     buildFare('Anytime', {
@@ -143,12 +184,12 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
       description: 'First class carriage, complimentary hot meals, drinks & Wi-Fi.',
       rules: 'Stated train only. Quiet coach access included.',
       available: true,
-      splitTicketSaving: 'Split ticketing saves £28.40',
+      splitTicketSaving: splitHint ? `Split at ${splitHint.via} saves ${splitHint.first}` : undefined,
       seatIncluded: true,
     }),
   ];
 
-  const faresReady = !quotesLoading && !quotesError && quotes.length > 0;
+  const faresReady = !sameStationSelected && !quotesLoading && !quotesError && quotes.length > 0;
 
   const handleSwapStations = () => {
     const temp = origin;
@@ -263,7 +304,11 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
               value={origin.code}
               onChange={(e) => {
                 const found = stations.find(s => s.code === e.target.value);
-                if (found) setOrigin(found);
+                if (!found) return;
+                if (found.code === destination.code) {
+                  setDestination(origin);
+                }
+                setOrigin(found);
               }}
               className="w-full px-3 py-2.5 bg-gray-50 border border-[#0B192C]/12 text-sm font-medium focus:outline-none focus:border-[#0B192C] font-mono text-[#0B192C]"
             >
@@ -290,7 +335,11 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
               value={destination.code}
               onChange={(e) => {
                 const found = stations.find(s => s.code === e.target.value);
-                if (found) setDestination(found);
+                if (!found) return;
+                if (found.code === origin.code) {
+                  setOrigin(destination);
+                }
+                setDestination(found);
               }}
               className="w-full px-3 py-2.5 bg-gray-50 border border-[#0B192C]/12 text-sm font-medium focus:outline-none focus:border-[#0B192C] font-mono text-[#0B192C]"
             >
@@ -558,26 +607,31 @@ export function JourneyMatrix({ onSelectFare, railcardDiscount = 0, railcardType
 
           <div className="flex items-center space-x-2 text-emerald-600 font-mono">
             <Percent className="w-3.5 h-3.5" />
-            <span>{hasRailcard ? `${railcardDiscount}% Railcard Discount Applied Automatically` : 'Add a railcard to save 33% on fares'}</span>
+            <span>{hasRailcard ? `${railcardDiscount}% Railcard Discount Applied Automatically` : 'Add a railcard to save 34% on fares'}</span>
           </div>
         </div>
       </motion.div>
 
-      {/* Split-Ticketing Recommendation Banner */}
-      <div className="bg-amber-50 border border-amber-300 p-4 flex items-center justify-between text-[#0B192C]">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-amber-200 border border-amber-400 text-amber-900 flex items-center justify-center font-bold">
-            <Sparkles className="w-4 h-4 text-amber-800" />
+      {/* Split-Ticketing Recommendation Banner (route-aware) */}
+      {splitHint && (
+        <div className="bg-amber-50 border border-amber-300 p-4 flex items-center justify-between text-[#0B192C]">
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8 bg-amber-200 border border-amber-400 text-amber-900 flex items-center justify-center font-bold">
+              <Sparkles className="w-4 h-4 text-amber-800" />
+            </div>
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900">Split-Ticketing Advisory</h4>
+              <p className="text-xs text-amber-800">
+                Typical split option at <strong className="font-mono">{splitHint.via}</strong> for{' '}
+                <strong className="font-mono">{origin.code} → {destination.code}</strong> ({selectedDate} @ {formattedTimeString}) — indicative savings up to <strong className="font-mono">{splitHint.headline}</strong>.
+              </p>
+            </div>
           </div>
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900">Split-Ticketing Algorithm Active</h4>
-            <p className="text-xs text-amber-800">Our engine detected a split at <strong className="font-mono">Crewe [CRE]</strong> for <strong className="font-mono">{selectedDate} @ {formattedTimeString}</strong> that reduces your fare by <strong className="font-mono">£18.40</strong> with zero seat changes required.</p>
-          </div>
+          <span className="text-[10px] font-mono bg-amber-200 text-amber-900 px-2 py-1 font-bold border border-amber-400 uppercase shrink-0">
+            Guaranteed Connection
+          </span>
         </div>
-        <span className="text-[10px] font-mono bg-amber-200 text-amber-900 px-2 py-1 font-bold border border-amber-400 uppercase">
-          Guaranteed Connection
-        </span>
-      </div>
+      )}
 
       {quotesError && (
         <div className="bg-white border border-red-300 p-4 flex items-center justify-between text-[#0B192C]">

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Train, Clock, CheckCircle2, RefreshCw, LogOut, UtensilsCrossed
 } from 'lucide-react';
-import { JourneyMatrix, FareOption } from './components/JourneyMatrix';
+import { JourneyMatrix, FareOption, RoutePrefill } from './components/JourneyMatrix';
 import { ServiceTimetable } from './components/ServiceTimetable';
 import { CarriageSeatPicker } from './components/CarriageSeatPicker';
 import { TicketSummary } from './components/TicketSummary';
@@ -154,6 +154,7 @@ function RailReservationShell({
   const [activeTab, setActiveTab] = useState<
     'planner' | 'departures' | 'tickets' | 'dining' | 'status' | 'profile'
   >('planner');
+  const [routePrefill, setRoutePrefill] = useState<RoutePrefill | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [timeTicker, setTimeTicker] = useState(new Date().toLocaleTimeString());
@@ -357,6 +358,7 @@ function RailReservationShell({
                   <JourneyMatrix
                     railcardType={user.railcard.type}
                     railcardDiscount={user.railcard.discountPercent}
+                    prefill={routePrefill}
                     onSelectFare={(fare, route, passengers) => {
                       clearCart();
                       clearLastOrder();
@@ -379,6 +381,10 @@ function RailReservationShell({
                   initialPassengers={selectedPassengers}
                   date={selectedFare.route.date}
                   time={selectedFare.route.time}
+                  originCode={selectedFare.route.origin.code}
+                  destinationCode={selectedFare.route.destination.code}
+                  destinationName={selectedFare.route.destination.name}
+                  fareType={selectedFare.fare.type}
                   onConfirmSeats={(passengers) => {
                     setSelectedPassengers(passengers);
                     setBookingError(null);
@@ -550,9 +556,16 @@ function RailReservationShell({
           {activeTab === 'departures' && (
             <ServiceTimetable
               railcardDiscount={user.railcard.discountPercent}
-              onSelectService={() => {
+              onSelectService={(service) => {
+                setRoutePrefill({
+                  originCode: service.originCode,
+                  destinationCode: service.destinationCode,
+                  departureTime: service.departureTime,
+                  key: `${service.id}-${Date.now()}`,
+                });
                 setActiveTab('planner');
                 setBookingStep('matrix');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
             />
           )}

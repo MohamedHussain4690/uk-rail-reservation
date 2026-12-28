@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ShieldCheck, Luggage, Bike, User, Zap, ArrowRight, CheckCircle2, AlertCircle, RefreshCw
+  ShieldCheck, Luggage, Bike, User, Zap, ArrowRight
 } from 'lucide-react';
 import { BookingPassenger, getOccupiedSeats } from '../lib/api';
 
@@ -131,9 +131,13 @@ interface CarriageSeatPickerProps {
   passengerCount: number;
   leadPassengerName: string;
   initialPassengers?: BookingPassenger[] | null;
-  /** Travel date and departure, used to look up seats already sold. */
+  /** Travel date, departure and route, used to look up seats already sold. */
   date: string;
   time: string;
+  originCode?: string;
+  destinationCode?: string;
+  destinationName?: string;
+  fareType?: string;
   onConfirmSeats: (passengers: BookingPassenger[]) => void;
   onBack: () => void;
 }
@@ -149,9 +153,15 @@ export function CarriageSeatPicker({
   initialPassengers,
   date,
   time,
+  originCode,
+  destinationCode,
+  destinationName,
+  fareType,
   onConfirmSeats,
   onBack,
 }: CarriageSeatPickerProps) {
+  const isFirstClassFare = fareType === 'First Class';
+
   const initialAssignments = (() =>
     Array.from({ length: passengerCount }, (_, index) => {
       const saved = initialPassengers?.[index];
@@ -159,7 +169,7 @@ export function CarriageSeatPicker({
       const coach = COACHES.find(
         (c) => c.name.toLowerCase() === saved.coach.trim().toLowerCase()
       );
-      if (!coach) return null;
+      if (!coach || (coach.type === 'First' && !isFirstClassFare)) return null;
       const seat = coach.seats.find(
         (s) => s.number.toUpperCase() === saved.seat.trim().toUpperCase()
       );
@@ -167,7 +177,9 @@ export function CarriageSeatPicker({
     }))();
 
   const [selectedCoachId, setSelectedCoachId] = useState<string>(
-    () => initialAssignments.find(Boolean)?.coach.id ?? 'coach-b'
+    () =>
+      initialAssignments.find(Boolean)?.coach.id ??
+      (isFirstClassFare ? 'coach-k' : 'coach-b')
   );
   const [hoveredSeat, setHoveredSeat] = useState<Seat | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -180,7 +192,7 @@ export function CarriageSeatPicker({
     let cancelled = false;
     setInventory('loading');
 
-    getOccupiedSeats(date, time)
+    getOccupiedSeats(date, time, originCode, destinationCode)
       .then((res) => {
         if (cancelled) return;
         setSoldSeats(new Set(res.seats.map((seat) => seatKey(seat.coach, seat.seat))));
@@ -193,7 +205,7 @@ export function CarriageSeatPicker({
     return () => {
       cancelled = true;
     };
-  }, [date, time]);
+  }, [date, time, originCode, destinationCode]);
 
   /** A seat is unavailable if the map says so or the departure sold it. */
   const isSeatSold = (coach: Coach, seat: Seat) =>
@@ -216,6 +228,7 @@ export function CarriageSeatPicker({
   const ownerIndex = (seatId: string) => assignments.findIndex((a) => a?.seat.id === seatId);
 
   const handleSeatClick = (coach: Coach, seat: Seat) => {
+    if (coach.type === 'First' && !isFirstClassFare) return;
     if (isSeatSold(coach, seat)) return;
 
     const holder = ownerIndex(seat.id);
@@ -274,19 +287,27 @@ export function CarriageSeatPicker({
 
         {/* Coach Navigation Tabs Ribbon */}
         <div className="flex flex-wrap gap-2 pt-4">
-          {COACHES.map((coach) => (
-            <button
-              key={coach.id}
-              onClick={() => setSelectedCoachId(coach.id)}
-              className={`px-4 py-2.5 text-xs font-mono font-bold uppercase transition-colors border ${
-                selectedCoachId === coach.id
-                  ? 'bg-[#0B192C] text-railAmber border-[#0B192C] shadow-sm'
-                  : 'bg-gray-50 text-gray-700 border-[#0B192C]/12 hover:bg-gray-100'
-              }`}
-            >
-              {coach.name}
-            </button>
-          ))}
+          {COACHES.map((coach) => {
+            const locked = coach.type === 'First' && !isFirstClassFare;
+            return (
+              <button
+                key={coach.id}
+                disabled={locked}
+                title={locked ? 'Select a First Class fare to book Coach K' : undefined}
+                onClick={() => setSelectedCoachId(coach.id)}
+                className={`px-4 py-2.5 text-xs font-mono font-bold uppercase transition-colors border ${
+                  locked
+                    ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                    : selectedCoachId === coach.id
+                    ? 'bg-[#0B192C] text-railAmber border-[#0B192C] shadow-sm'
+                    : 'bg-gray-50 text-gray-700 border-[#0B192C]/12 hover:bg-gray-100'
+                }`}
+              >
+                {coach.name}
+                {locked ? ' (First Class Only)' : ''}
+              </button>
+            );
+          })}
         </div>
 
         {/* Train Direction & Infrastructure Banner */}
@@ -302,7 +323,7 @@ export function CarriageSeatPicker({
             <span className="flex items-center"><Bike className="w-3.5 h-3.5 mr-1 text-gray-500" /> Cycle Bay</span>
             <span>•</span>
             <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 border border-emerald-200">
-              ◀ Direction of Travel: Towards Manchester Piccadilly
+              ◀ Direction of Travel: Towards {destinationName || 'Destination'}
             </span>
           </div>
         </div>

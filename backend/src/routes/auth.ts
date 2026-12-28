@@ -20,6 +20,10 @@ const RAILCARD_DISCOUNTS: Record<string, number> = {
   Network: 34,
 };
 
+function isKnownRailcardType(type: string): boolean {
+  return Object.prototype.hasOwnProperty.call(RAILCARD_DISCOUNTS, type);
+}
+
 interface RegisterBody {
   email?: string;
   name?: string;
@@ -56,7 +60,14 @@ router.post('/register', async (req: Request, res: Response) => {
       return;
     }
 
-    const type = railcardType && railcardType !== 'None' ? railcardType : 'None';
+    const type = railcardType ? String(railcardType).trim() : 'None';
+    if (!isKnownRailcardType(type)) {
+      res.status(400).json({
+        success: false,
+        message: `Unknown railcard type "${type}". Choose one of: ${Object.keys(RAILCARD_DISCOUNTS).join(', ')}.`,
+      });
+      return;
+    }
     const hasRailcard = type !== 'None';
 
     const user = await User.create({
@@ -69,11 +80,11 @@ router.post('/register', async (req: Request, res: Response) => {
         type,
         number: hasRailcard ? (railcardNumber || '').trim() : '',
         expiresAt: hasRailcard ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) : null,
-        discountPercent: RAILCARD_DISCOUNTS[type] ?? 0,
+        discountPercent: RAILCARD_DISCOUNTS[type],
       },
     });
 
-    await createSession(user._id.toString(), res);
+    await createSession(user._id.toString(), res, req);
 
     res.status(201).json({ success: true, user: toPublicUser(user) });
   } catch (err) {
@@ -100,7 +111,7 @@ router.post('/login', async (req: Request, res: Response) => {
       return;
     }
 
-    await createSession(user._id.toString(), res);
+    await createSession(user._id.toString(), res, req);
 
     res.json({ success: true, user: toPublicUser(user) });
   } catch (err) {
@@ -161,14 +172,22 @@ router.patch('/me', requireAuth, async (req: Request, res: Response) => {
     if (seatPreference !== undefined) user.seatPreference = seatPreference.trim();
 
     if (railcardType !== undefined) {
-      const type = railcardType === 'None' ? 'None' : railcardType;
+      const type = String(railcardType).trim() || 'None';
+      if (!isKnownRailcardType(type)) {
+        res.status(400).json({
+          success: false,
+          message: `Unknown railcard type "${type}". Choose one of: ${Object.keys(RAILCARD_DISCOUNTS).join(', ')}.`,
+        });
+        return;
+      }
       user.railcard.type = type;
-      user.railcard.discountPercent = RAILCARD_DISCOUNTS[type] ?? 0;
-      user.railcard.number = type === 'None' ? '' : (railcardNumber ?? user.railcard.number);
+      user.railcard.discountPercent = RAILCARD_DISCOUNTS[type];
+      user.railcard.number =
+        type === 'None' ? '' : (railcardNumber ?? user.railcard.number).trim();
       user.railcard.expiresAt =
         type === 'None' ? null : user.railcard.expiresAt ?? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
     } else if (railcardNumber !== undefined) {
-      user.railcard.number = railcardNumber.trim();
+      user.railcard.number = user.railcard.type === 'None' ? '' : railcardNumber.trim();
     }
 
     await user.save();

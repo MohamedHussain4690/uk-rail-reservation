@@ -256,10 +256,16 @@ export interface OccupiedSeat {
  */
 export function getOccupiedSeats(
   date: string,
-  time: string
+  time: string,
+  originCode?: string,
+  destinationCode?: string
 ): Promise<{ success: boolean; seats: OccupiedSeat[] }> {
-  const query = new URLSearchParams({ date, time }).toString();
-  return request<{ success: boolean; seats: OccupiedSeat[] }>(`/bookings/seats?${query}`);
+  const params = new URLSearchParams({ date, time });
+  if (originCode) params.set('originCode', originCode);
+  if (destinationCode) params.set('destinationCode', destinationCode);
+  return request<{ success: boolean; seats: OccupiedSeat[] }>(
+    `/bookings/seats?${params.toString()}`
+  );
 }
 
 /** DELETE /api/bookings/:id — cancel one of your own bookings. */

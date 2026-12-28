@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Train, Clock, ArrowRight, MapPin, AlertCircle, ChevronDown, ChevronUp,
-  ShieldCheck, CheckCircle2, Ticket, Sparkles, Filter, RefreshCw
+  Train, ArrowRight, MapPin, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { getFares } from '../lib/api';
 
