@@ -250,29 +250,34 @@ function RailReservationShell({
   return (
       <div className="min-h-screen bg-[#F8F9FA] text-[#0B192C] flex flex-col font-sans transition-colors duration-200 print-sheet">
         {/* Sample Service Ticker */}
-        <div className="bg-[#0B192C] text-white px-4 py-2.5 text-xs font-mono tracking-wider flex items-center justify-between border-b border-white/10 overflow-hidden no-print print:hidden">
-          <div className="flex items-center space-x-3 whitespace-nowrap overflow-hidden">
-            <div className="flex items-center space-x-2 shrink-0">
-              <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping inline-block"></span>
-              <span className="bg-railRed text-white px-1.5 py-0.5 text-[10px] font-bold rounded-none uppercase">Demo Notice</span>
-            </div>
-            <div className="flex space-x-8 animate-[marquee_25s_linear_infinite]">
-              <span className="text-railAmber font-semibold">NORTHERN LINE: MINOR DELAYS (SAMPLE ADVISORY NEAR CREWE)</span>
-              <span className="text-gray-400">•</span>
-              <span>WEST COAST MAIN LINE: GOOD SERVICE • DEMO TIMETABLE OPERATING NORMALLY</span>
-              <span className="text-gray-400">•</span>
-              <span className="text-emerald-400">EAST COAST MAIN LINE: ON TIME • SAMPLE CAPACITY NORMAL</span>
-              <span className="text-gray-400">•</span>
-              <span className="text-railAmber font-semibold">NORTHERN LINE: MINOR DELAYS (SAMPLE ADVISORY NEAR CREWE)</span>
-              <span className="text-gray-400">•</span>
-              <span>WEST COAST MAIN LINE: GOOD SERVICE • DEMO TIMETABLE OPERATING NORMALLY</span>
-              <span className="text-gray-400">•</span>
-              <span className="text-emerald-400">EAST COAST MAIN LINE: ON TIME • SAMPLE CAPACITY NORMAL</span>
+        <div className="bg-[#0B192C] text-white px-4 py-2.5 text-xs font-mono tracking-wider flex items-center justify-between gap-3 border-b border-white/10 overflow-hidden no-print print:hidden">
+          <div className="flex items-center space-x-2 shrink-0 relative z-10 bg-[#0B192C] pr-1">
+            <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping inline-block"></span>
+            <span className="bg-railRed text-white px-1.5 py-0.5 text-[10px] font-bold rounded-none uppercase">Demo Notice</span>
+          </div>
+          <div className="flex-1 min-w-0 overflow-hidden">
+            <div className="flex w-max whitespace-nowrap animate-[marquee_25s_linear_infinite]">
+              <div className="flex items-center shrink-0">
+                <span className="text-railAmber font-semibold pr-8">NORTHERN LINE: MINOR DELAYS (SAMPLE ADVISORY NEAR CREWE)</span>
+                <span className="text-gray-400 pr-8">•</span>
+                <span className="pr-8">WEST COAST MAIN LINE: GOOD SERVICE • DEMO TIMETABLE OPERATING NORMALLY</span>
+                <span className="text-gray-400 pr-8">•</span>
+                <span className="text-emerald-400 pr-8">EAST COAST MAIN LINE: ON TIME • SAMPLE CAPACITY NORMAL</span>
+                <span className="text-gray-400 pr-8">•</span>
+              </div>
+              <div className="flex items-center shrink-0" aria-hidden="true">
+                <span className="text-railAmber font-semibold pr-8">NORTHERN LINE: MINOR DELAYS (SAMPLE ADVISORY NEAR CREWE)</span>
+                <span className="text-gray-400 pr-8">•</span>
+                <span className="pr-8">WEST COAST MAIN LINE: GOOD SERVICE • DEMO TIMETABLE OPERATING NORMALLY</span>
+                <span className="text-gray-400 pr-8">•</span>
+                <span className="text-emerald-400 pr-8">EAST COAST MAIN LINE: ON TIME • SAMPLE CAPACITY NORMAL</span>
+                <span className="text-gray-400 pr-8">•</span>
+              </div>
             </div>
           </div>
-          <div className="flex items-center space-x-4 pl-4 shrink-0">
-            <span className="text-gray-300 flex items-center"><Clock className="w-3.5 h-3.5 mr-1 text-railAmber" /> {timeTicker}</span>
-            <span className="text-gray-400 hidden sm:inline">SYS_ID: UKR-9984-A</span>
+          <div className="flex items-center space-x-4 pl-2 shrink-0 relative z-10 bg-[#0B192C]">
+            <span className="text-gray-300 flex items-center whitespace-nowrap"><Clock className="w-3.5 h-3.5 mr-1 text-railAmber" /> {timeTicker}</span>
+            <span className="text-gray-400 hidden sm:inline whitespace-nowrap">SYS_ID: UKR-9984-A</span>
           </div>
         </div>
 

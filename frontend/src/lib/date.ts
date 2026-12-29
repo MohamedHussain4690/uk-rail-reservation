@@ -41,7 +41,9 @@ export function formatUkClockWithZone(now: Date = new Date()): string {
     timeZoneName: 'short',
   })
     .format(now)
-    .replace(/^24:/, '00:');
+    .replace(/^24:/, '00:')
+    .replace(/\bGMT\+0\b/, 'GMT')
+    .replace(/\bGMT\+1\b/, 'BST');
 }
 
 /** Number of days from a YYYY-MM-DD date until the next upcoming Saturday. */
