@@ -6,7 +6,13 @@ import {
   ChevronLeft, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { getStations, getFares, Station, FareQuote } from '../lib/api';
-import { addDaysIso, defaultUkDeparture, ukNowTime, ukTodayIso } from '../lib/date';
+import {
+  addDaysIso,
+  daysUntilNextWeekend,
+  defaultUkDeparture,
+  ukNowTime,
+  ukTodayIso,
+} from '../lib/date';
 
 export interface RoutePrefill {
   originCode: string;
@@ -455,7 +461,7 @@ export function JourneyMatrix({
                   {[
                     { label: 'Today', days: 0 },
                     { label: 'Tomorrow', days: 1 },
-                    { label: 'Next Weekend', days: 5 },
+                    { label: 'Next Weekend', days: daysUntilNextWeekend(todayIso) },
                     { label: 'In 30 Days', days: 30 },
                     { label: 'In 60 Days', days: 60 },
                     { label: 'In 90 Days (Max)', days: 89 }

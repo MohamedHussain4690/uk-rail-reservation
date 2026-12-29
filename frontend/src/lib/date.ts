@@ -44,6 +44,14 @@ export function formatUkClockWithZone(now: Date = new Date()): string {
     .replace(/^24:/, '00:');
 }
 
+/** Number of days from a YYYY-MM-DD date until the next upcoming Saturday. */
+export function daysUntilNextWeekend(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=Sun .. 6=Sat
+  const daysToSat = (6 - weekday + 7) % 7;
+  return daysToSat === 0 ? 7 : daysToSat;
+}
+
 /** Add `days` calendar days to a YYYY-MM-DD date string. */
 export function addDaysIso(isoDate: string, days: number): string {
   const [y, m, d] = isoDate.split('-').map(Number);

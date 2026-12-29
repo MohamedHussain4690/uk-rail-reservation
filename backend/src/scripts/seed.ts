@@ -11,11 +11,23 @@ import { addDaysIso, ukTodayIso } from '../lib/time';
 export const DEMO_EMAIL = 'arthur.pendelton@gmail.com';
 export const DEMO_PASSWORD = 'railway2026';
 
-/** Ensure SeatReservation lock rows exist for every confirmed booking. */
+/**
+ * Reconcile SeatReservation lock rows with confirmed bookings:
+ * - removes any orphan locks whose booking is missing or cancelled (crash window cleanup)
+ * - backfills missing locks for confirmed bookings
+ */
 async function syncSeatReservations(): Promise<void> {
   const confirmed = await Booking.find({ status: 'CONFIRMED' }).select(
     '_id originCode destinationCode date time passengers'
   );
+
+  const confirmedIds = confirmed.map((booking) => booking._id);
+  const removed = await SeatReservation.deleteMany(
+    confirmedIds.length > 0 ? { bookingId: { $nin: confirmedIds } } : {}
+  );
+  if (removed.deletedCount && removed.deletedCount > 0) {
+    console.log(`Removed ${removed.deletedCount} orphan seat reservation lock(s).`);
+  }
 
   for (const booking of confirmed) {
     for (const passenger of booking.passengers ?? []) {

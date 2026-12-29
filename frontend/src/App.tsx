@@ -572,6 +572,12 @@ function RailReservationShell({
             <ServiceTimetable
               railcardDiscount={effectiveRailcardDiscount}
               onSelectService={(service) => {
+                clearCart();
+                clearLastOrder();
+                setSelectedFare(null);
+                setSelectedPassengers(null);
+                setBooking(null);
+                setBookingError(null);
                 setRoutePrefill({
                   originCode: service.originCode,
                   destinationCode: service.destinationCode,
