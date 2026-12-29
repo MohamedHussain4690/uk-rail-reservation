@@ -590,12 +590,12 @@ export function JourneyMatrix({
         </div>
 
         {/* Railcard & Passenger Row */}
-        <div className="mt-6 pt-4 border-t border-[#0B192C]/12 flex flex-wrap items-center justify-between gap-4 text-xs">
-          <div className="flex items-center space-x-4">
+        <div className="mt-6 pt-4 border-t border-[#0B192C]/12 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
             <div className="flex items-center space-x-2">
-              <span className="text-gray-500 font-mono">RAILCARD:</span>
+              <span className="text-gray-500 font-mono shrink-0">RAILCARD:</span>
               <span
-                className={`px-2.5 py-1 border font-mono text-xs font-bold ${
+                className={`px-2.5 py-1 border font-mono text-xs font-bold whitespace-nowrap shrink-0 ${
                   hasRailcard
                     ? 'bg-amber-100 text-amber-900 border-amber-300'
                     : 'bg-gray-50 text-gray-600 border-[#0B192C]/12'
@@ -605,11 +605,11 @@ export function JourneyMatrix({
               </span>
             </div>
             <div className="flex items-center space-x-2">
-              <span className="text-gray-500 font-mono">PASSENGERS:</span>
+              <span className="text-gray-500 font-mono shrink-0">PASSENGERS:</span>
               <select
                 value={passengers}
                 onChange={(e) => setPassengers(Number(e.target.value))}
-                className="bg-gray-50 border border-[#0B192C]/12 px-2.5 py-1 text-xs font-mono font-bold text-[#0B192C]"
+                className="bg-gray-50 border border-[#0B192C]/12 px-2.5 py-1 text-xs font-mono font-bold text-[#0B192C] shrink-0"
               >
                 <option value={1} className="text-[#0B192C] bg-white">1 Adult</option>
                 <option value={2} className="text-[#0B192C] bg-white">2 Adults</option>
@@ -620,7 +620,7 @@ export function JourneyMatrix({
           </div>
 
           <div className="flex items-center space-x-2 text-emerald-600 font-mono">
-            <Percent className="w-3.5 h-3.5" />
+            <Percent className="w-3.5 h-3.5 shrink-0" />
             <span>{hasRailcard ? `${railcardDiscount}% Railcard Discount Applied Automatically` : 'Add a railcard to save 34% on fares'}</span>
           </div>
         </div>
@@ -628,7 +628,7 @@ export function JourneyMatrix({
 
       {/* Split-Ticketing Recommendation Banner (route-aware) */}
       {splitHint && (
-        <div className="bg-amber-50 border border-amber-300 p-4 flex items-center justify-between text-[#0B192C]">
+        <div className="bg-amber-50 border border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[#0B192C]">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 bg-amber-200 border border-amber-400 text-amber-900 flex items-center justify-center font-bold">
               <Sparkles className="w-4 h-4 text-amber-800" />
@@ -668,12 +668,12 @@ export function JourneyMatrix({
 
       {/* Fare Matrix Comparative Ribbon */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="font-bold text-sm tracking-wide uppercase text-[#0B192C]">Comparative Fare Matrix : {origin.name} ({origin.code}) to {destination.name} ({destination.code})</h3>
             <p className="text-xs text-gray-500 font-mono">Select a fare category to proceed with seat reservation and secure checkout.</p>
           </div>
-          <span className="text-xs font-mono text-gray-500">Horizon Date: {selectedDate} @ {formattedTimeString}</span>
+          <span className="text-xs font-mono text-gray-500 whitespace-nowrap shrink-0">Horizon Date: {selectedDate} @ {formattedTimeString}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

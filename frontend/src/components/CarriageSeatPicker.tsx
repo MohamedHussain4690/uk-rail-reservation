@@ -269,8 +269,8 @@ export function CarriageSeatPicker({
 
   return (
     <div className="space-y-6 text-[#0B192C]">
-      <div className="bg-white border border-[#0B192C]/12 p-6 shadow-sm">
-        <div className="flex items-center justify-between pb-4 border-b border-[#0B192C]/12">
+      <div className="bg-white border border-[#0B192C]/12 p-3 sm:p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#0B192C]/12">
           <div>
             <h2 className="font-bold text-sm tracking-wide uppercase">Interactive Carriage & Seat Allocation</h2>
             <p className="text-xs text-gray-500 font-mono">
@@ -411,15 +411,16 @@ export function CarriageSeatPicker({
         </div>
 
         {/* Ergonomic Seat Grid Layout */}
-        <div className="mt-6 border border-[#0B192C]/12 p-6 bg-slate-950 text-white relative overflow-hidden shadow-inner">
-          <div className="absolute top-3 right-4 font-mono text-[10px] text-slate-400">
+        <div className="mt-6 border border-[#0B192C]/12 p-2.5 sm:p-6 bg-slate-950 text-white relative shadow-inner">
+          <div className="text-center md:text-right font-mono text-[9px] sm:text-[10px] text-slate-400 mb-2 md:mb-1">
             LAYOUT: {currentCoach.layout} • 2+2 / 2+1 ERGONOMIC SEATING
           </div>
 
-          <div className="text-center font-mono text-xs text-railAmber mb-6 uppercase tracking-wider flex items-center justify-center space-x-2">
+          <div className="text-center font-mono text-[11px] sm:text-xs text-railAmber mb-4 sm:mb-6 uppercase tracking-wider flex items-center justify-center space-x-2">
             <span>◀ Front of Train (Locomotive Direction)</span>
           </div>
 
+          <div className="overflow-x-auto -mx-1 px-1">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentCoach.id}
@@ -427,7 +428,7 @@ export function CarriageSeatPicker({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
-              className="max-w-2xl mx-auto space-y-4 relative"
+              className="max-w-2xl mx-auto space-y-2.5 sm:space-y-4 relative"
             >
               {Array.from(new Set(currentCoach.seats.map(s => s.row))).map((rowIndex) => {
                 const rowSeats = currentCoach.seats.filter(s => s.row === rowIndex);
@@ -436,13 +437,14 @@ export function CarriageSeatPicker({
                 const rightSeats = rowSeats.filter(s => s.col === 'C' || s.col === 'D');
 
                 return (
-                  <div key={rowIndex} className="flex items-center justify-between bg-slate-900/90 p-3.5 border border-slate-800">
-                    <div className="font-mono text-xs text-slate-400 w-12 text-center font-bold">
-                      Row {rowIndex}
+                  <div key={rowIndex} className="flex items-center justify-between gap-1 sm:gap-2 bg-slate-900/90 p-1.5 sm:p-3.5 border border-slate-800">
+                    <div className="font-mono text-[10px] sm:text-xs text-slate-400 w-6 sm:w-12 text-center font-bold shrink-0">
+                      <span className="sm:hidden">R{rowIndex}</span>
+                      <span className="hidden sm:inline">Row {rowIndex}</span>
                     </div>
 
                     {/* Left Side (e.g. A & B) */}
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-1 sm:space-x-2">
                       {leftSeats.map((seat) => {
                         const holder = ownerIndex(seat.id);
                         const isAllocated = holder >= 0;
@@ -458,7 +460,7 @@ export function CarriageSeatPicker({
                             onMouseEnter={() => setHoveredSeat(seat)}
                             onMouseLeave={() => setHoveredSeat(null)}
                             onClick={() => handleSeatClick(currentCoach, seat)}
-                            className={`w-16 h-14 flex flex-col items-center justify-center font-mono text-xs border transition-all relative ${
+                            className={`w-[50px] h-12 sm:w-16 sm:h-14 flex flex-col items-center justify-center font-mono text-[10px] sm:text-xs border transition-all relative shrink-0 ${
                               isReserved
                                 ? 'bg-slate-800/40 text-slate-600 border-slate-800 cursor-not-allowed line-through'
                                 : isAllocated
@@ -468,14 +470,14 @@ export function CarriageSeatPicker({
                                 : 'bg-slate-900 text-slate-200 border-slate-700 hover:border-slate-400'
                             }`}
                           >
-                            <div className="flex items-center space-x-1">
-                              <span className="font-bold text-xs">{seat.number}</span>
-                              {seat.power && <Zap className="w-2.5 h-2.5 text-railAmber" />}
+                            <div className="flex items-center space-x-0.5 sm:space-x-1">
+                              <span className="font-bold text-[10px] sm:text-xs">{seat.number}</span>
+                              {seat.power && <Zap className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-railAmber" />}
                             </div>
-                            <span className="text-[10px] opacity-80">
+                            <span className="text-[8px] sm:text-[10px] opacity-80 leading-tight">
                               {isAllocated ? `P${holder + 1}` : seat.type}
                             </span>
-                            <span className="text-[8px] text-slate-400">
+                            <span className="text-[7px] sm:text-[8px] text-slate-400 leading-tight">
                               {seat.facing === 'forward' ? '▲ Fwd' : '▼ Bwd'}
                             </span>
                           </motion.button>
@@ -484,12 +486,12 @@ export function CarriageSeatPicker({
                     </div>
 
                     {/* Center Aisle Marker */}
-                    <div className="px-4 text-center font-mono text-[10px] text-slate-600 uppercase tracking-widest border-x border-slate-800 py-2">
+                    <div className="px-1 sm:px-4 text-center font-mono text-[7px] sm:text-[10px] text-slate-600 uppercase tracking-tight sm:tracking-widest border-x border-slate-800 py-1.5 sm:py-2 shrink-0">
                       Aisle
                     </div>
 
                     {/* Right Side (e.g. C & D) */}
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-1 sm:space-x-2">
                       {rightSeats.map((seat) => {
                         const holder = ownerIndex(seat.id);
                         const isAllocated = holder >= 0;
@@ -505,7 +507,7 @@ export function CarriageSeatPicker({
                             onMouseEnter={() => setHoveredSeat(seat)}
                             onMouseLeave={() => setHoveredSeat(null)}
                             onClick={() => handleSeatClick(currentCoach, seat)}
-                            className={`w-16 h-14 flex flex-col items-center justify-center font-mono text-xs border transition-all relative ${
+                            className={`w-[50px] h-12 sm:w-16 sm:h-14 flex flex-col items-center justify-center font-mono text-[10px] sm:text-xs border transition-all relative shrink-0 ${
                               isReserved
                                 ? 'bg-slate-800/40 text-slate-600 border-slate-800 cursor-not-allowed line-through'
                                 : isAllocated
@@ -515,14 +517,14 @@ export function CarriageSeatPicker({
                                 : 'bg-slate-900 text-slate-200 border-slate-700 hover:border-slate-400'
                             }`}
                           >
-                            <div className="flex items-center space-x-1">
-                              <span className="font-bold text-xs">{seat.number}</span>
-                              {seat.power && <Zap className="w-2.5 h-2.5 text-railAmber" />}
+                            <div className="flex items-center space-x-0.5 sm:space-x-1">
+                              <span className="font-bold text-[10px] sm:text-xs">{seat.number}</span>
+                              {seat.power && <Zap className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-railAmber" />}
                             </div>
-                            <span className="text-[10px] opacity-80">
+                            <span className="text-[8px] sm:text-[10px] opacity-80 leading-tight">
                               {isAllocated ? `P${holder + 1}` : seat.type}
                             </span>
-                            <span className="text-[8px] text-slate-400">
+                            <span className="text-[7px] sm:text-[8px] text-slate-400 leading-tight">
                               {seat.facing === 'forward' ? '▲ Fwd' : '▼ Bwd'}
                             </span>
                           </motion.button>
@@ -534,6 +536,7 @@ export function CarriageSeatPicker({
               })}
             </motion.div>
           </AnimatePresence>
+          </div>
 
           {/* Seat Hover Inspector */}
           <div className="mt-4 min-h-[32px] text-center font-mono text-xs text-railAmber flex items-center justify-center space-x-2">
